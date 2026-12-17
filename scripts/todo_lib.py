@@ -88,3 +88,21 @@ def unseal(blob, priv_pem_path):
     d = lambda x: base64.b64decode(x)
     key = priv.decrypt(d(blob["wk"]), padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
     return json.loads(AESGCM(key).decrypt(d(blob["iv"]), d(blob["ct"]), None))
+
+
+def remove_items(ids, tries=6):
+    """Remove items by id (used only to clean up tests). Returns how many were removed."""
+    h = {"Authorization": "Bearer " + _token()}
+    for attempt in range(tries):
+        d = requests.get(DOC, headers=h, timeout=20); d.raise_for_status(); d = d.json()
+        cur = d.get("fields", {}).get("items", {}).get("arrayValue", {}).get("values", [])
+        keep = [v for v in cur if v.get("mapValue", {}).get("fields", {}).get("id", {}).get("stringValue") not in set(ids)]
+        if len(keep) == len(cur):
+            return 0
+        r = requests.patch(DOC, headers=h, timeout=20,
+                           params={"updateMask.fieldPaths": "items", "currentDocument.updateTime": d["updateTime"]},
+                           json={"fields": {"items": {"arrayValue": {"values": keep}}}})
+        if r.status_code == 200:
+            return len(cur) - len(keep)
+        time.sleep(0.5 + attempt)
+    raise RuntimeError("could not remove")
