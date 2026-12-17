@@ -137,6 +137,10 @@
   .card .chg{font-size:13px;font-weight:900;margin-top:5px}
   .card .pts{color:var(--muted);font-weight:700;font-size:12px;margin-left:6px}
   .up{color:var(--up)} .down{color:var(--down)} .neutral{color:var(--muted)}
+  /* pcls() hands out "pos"/"neg" (portfolio day-change, gain/loss, etc.) -- bare color rules so
+     every spot that uses it (ps-chg, hist-delta, gain/loss spans) actually goes green/red
+     instead of relying on a scoped .pchg.pos/.tw-chg.pos rule that isn't there for it. */
+  .pos{color:var(--up)} .neg{color:var(--down)}
 
   /* numbered items */
   .items{display:flex;flex-direction:column}
@@ -481,6 +485,7 @@
   .tc-hist-empty{color:var(--muted);font-size:13px;padding:6px 2px;font-style:italic}
   .tc-empty{color:var(--muted);font-size:14px;padding:8px 2px;display:flex;align-items:center;gap:9px}
   .tc-empty .tc-empty-check{width:20px;height:20px;border-radius:50%;background:var(--up);color:#fff;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+  .tc-empty-inline{padding:4px 2px 10px;font-size:13px}
   /* click-to-complete: clicking the row plays a quick fade/shrink, then the
      item is removed (the X stays an instant, no-animation delete) */
   .todo-item{border-bottom:1px solid var(--hairline);transition:opacity .35s ease,transform .35s ease}
@@ -570,15 +575,40 @@
   .tw-item .tw-chg.neg{color:var(--down)}
   @keyframes twScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
   @media(prefers-reduced-motion:reduce){.tw-track{animation:none}}
-  .psnap{cursor:pointer;position:relative}
+  .psnap{cursor:pointer;position:relative;display:flex;flex-direction:column}
+  .psnap-hero{flex:1;display:flex;flex-direction:column}
   .psnap:hover{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold), var(--shadow)}
   .psnap .ps-head{display:flex;align-items:center;justify-content:space-between}
   .psnap .ps-open{font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-dark);display:inline-flex;align-items:center;gap:4px}
-  .psnap-hero{display:grid;grid-template-columns:1fr 1.3fr;gap:24px;align-items:center}
-  .psnap-hero .ps-left{min-width:0}
-  .psnap .ps-val{font-size:38px;font-weight:900;letter-spacing:-.015em;color:var(--ink);margin-top:8px;line-height:1}
-  .psnap .ps-chg{font-size:15px;font-weight:900;margin-top:8px}
-  .psnap .ps-spark{width:100%;height:62px;display:block}
+  /* Eli, Sep 2026: make this card actually fill the same height as the weather card next to
+     it (top row: value + pill, bottom row: chart pinned to the floor) instead of leaving
+     white space, and make the day change read as a proper green/red pill, not plain text. */
+  .psnap-hero{display:grid;grid-template-columns:1fr 1.3fr;gap:24px;align-items:stretch;margin-top:6px}
+  .psnap-hero .ps-left{min-width:0;display:flex;flex-direction:column;justify-content:center}
+  .psnap .ps-val{font-size:40px;font-weight:900;letter-spacing:-.015em;color:var(--ink);line-height:1}
+  .psnap .ps-chg{display:inline-flex;align-items:center;gap:5px;font-size:14px;font-weight:900;margin-top:12px;
+                 padding:4px 10px 4px 8px;border-radius:999px;background:color-mix(in srgb, var(--muted) 12%, transparent);width:fit-content}
+  .psnap .ps-chg.pos{background:color-mix(in srgb, var(--up) 14%, transparent)}
+  .psnap .ps-chg.neg{background:color-mix(in srgb, var(--down) 14%, transparent)}
+  /* Eli, Sep 2026 (round 2): "the graph now looks stretched -- rework it." Root cause: the
+     wrapper stretches to match the left column's height (that's the "fill the box" fix from
+     before), and the old CSS made the <svg> itself grow to fill 100% of that stretched height
+     with preserveAspectRatio="none" -- so a tall left column made the line chart tall and
+     spiky-looking instead of a normal short, wide sparkline. Now the chart keeps a fixed,
+     sane height and just sits at the bottom of whatever space it's given. */
+  /* Eli, Sep 2026 (round 3): "the chart still looks bad -- spend time making it look
+     perfect." Centering (not bottom-pinning) reads far better when the row is taller than
+     the chart needs -- bottom-pinning left a big dead gap above it that looked like a
+     mistake. The curve itself is now Catmull-Rom smoothed (see buildIntradayChart) with
+     headroom baked into its own y-domain, plus a dashed reference line at the open so the
+     day's move reads at a glance without doing math against the axis labels. */
+  #psSparkWrap{display:flex;flex-direction:column;justify-content:center;min-height:0}
+  .ps-spark-wrap{position:relative;flex:0 0 auto}
+  .psnap .ps-spark{width:100%;height:94px;display:block}
+  .ps-refline{stroke:var(--muted);stroke-opacity:.32;stroke-width:1;stroke-dasharray:2.5 3}
+  .ps-yaxis{position:absolute;left:2px;font-size:10px;font-weight:800;color:var(--muted);
+            font-variant-numeric:tabular-nums;letter-spacing:.01em;pointer-events:none}
+  .ps-yaxis-top{top:2px} .ps-yaxis-bot{bottom:2px}
   .psnap .ps-axis{display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);font-weight:700;margin-top:3px;letter-spacing:.02em}
   .psnap .ps-foot{font-size:11px;color:var(--muted);font-weight:700;margin-top:8px}
   @media(max-width:640px){.psnap-hero{grid-template-columns:1fr;gap:14px}}
@@ -794,17 +824,15 @@
            box-shadow:0 6px 18px -8px color-mix(in srgb, var(--accent, var(--gold)) 80%, transparent)}
   .ga-next b{font-weight:900}
   .ga-next.ga-done{background:transparent;border-color:var(--hairline);color:var(--muted);cursor:default;box-shadow:none}
-  .ga-cats{display:flex;gap:7px;overflow-x:auto;padding:0 2px 14px;scrollbar-width:none}
-  .ga-cats::-webkit-scrollbar{display:none}
-  .ga-cat{appearance:none;font:inherit;font-size:12px;font-weight:800;padding:7px 13px;border-radius:999px;cursor:pointer;white-space:nowrap;
-          background:transparent;border:1px solid var(--hairline);color:var(--muted);display:inline-flex;align-items:center;gap:6px}
-  .ga-cat i{font-style:normal;font-size:10px;font-weight:900;opacity:.6}
-  .ga-cat:hover{color:var(--ink);border-color:var(--accent, var(--gold))}
-  .ga-cat.on{background:var(--ink);border-color:var(--ink);color:var(--paper)} .ga-cat.on i{opacity:.7}
   .gt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(206px,1fr));gap:12px}
   .gt{position:relative;display:flex;flex-direction:column;gap:5px;text-align:left;text-decoration:none;font:inherit;color:var(--ink);
       background:var(--card);border:1px solid var(--glass-edge,var(--hairline));border-radius:18px;padding:14px 15px 12px;cursor:pointer;
       box-shadow:var(--shadow);transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s,border-color .18s;min-height:132px}
+  /* Eli, Sep 2026: "the tabs at the top ... doesn't work" -- the category chips WERE wiring up
+     fine and setting el.hidden = true, but author CSS always beats the browser's own
+     [hidden]{display:none} at equal specificity, and .gt{display:flex} is author CSS, so a
+     "hidden" tile just kept rendering. This is the actual fix -- everything else already worked. */
+  .gt[hidden]{display:none!important}
   html.glass .gt{backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)}
   .gt:hover{transform:translateY(-3px);box-shadow:0 14px 30px -14px rgba(20,40,80,.4),var(--shadow)}
   .gt-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
@@ -1130,9 +1158,157 @@
   .abadge{font-size:9.5px;font-weight:900;letter-spacing:.1em;padding:3px 8px;border-radius:6px;background:var(--panel);color:var(--gold-dark)}
   .abadge.roth{background:#EDEAF2;color:#6B5B8A}
   .abadge.crypto{background:#F4EDE0;color:#8A6D2F}
+
+  /* ---------- portfolio redesign additions (logos, account pills, calendar, AI insight) ---------- */
+  .acct-toggle{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  .acct-toggle .acct-card{appearance:none;border:1px solid var(--hairline);background:var(--card);color:var(--muted);font:inherit;font-size:12.5px;font-weight:700;padding:9px 16px;border-radius:999px;cursor:pointer;transition:all .15s}
+  .acct-toggle .acct-card b{color:var(--ink);font-weight:800;margin-left:5px}
+  .acct-toggle .acct-card:hover{border-color:var(--gold);color:var(--ink)}
+  .acct-toggle .acct-card.on{background:var(--ink2);color:var(--gold);border-color:var(--ink2)}
+  .acct-toggle .acct-card.on b{color:#fff}
+
+  .logo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+
+  .ai-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .ai-head-l{display:flex;align-items:center;gap:7px;font-weight:800;font-size:14.5px;color:var(--ink)}
+  .ai-head-r{font-size:11px;color:var(--muted);font-weight:700}
+  .hn-row{display:flex;gap:9px;padding:8px 2px;border-bottom:none;font-size:14px;line-height:1.55;align-items:flex-start}
+  .hn-dot{width:7px;height:7px;border-radius:50%;margin-top:7px;flex-shrink:0}
+
+  .cal-row{display:flex;flex-wrap:wrap;gap:12px}
+  .cal-chip{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.5);border:1px solid var(--hairline);border-radius:12px;padding:9px 13px;flex:1 1 190px}
+  .cal-date{width:36px;height:36px;border-radius:9px;background:var(--gold-soft);color:var(--gold-dark);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;line-height:1.1;flex-shrink:0}
+  .cal-date span{font-size:13.5px}
+  .cal-date b{font-size:8.5px;letter-spacing:.04em}
+  .cal-label{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--ink)}
+  .cal-label span{color:var(--muted);font-weight:600;font-size:11.5px}
+  .cal-chip.crypto .cal-date{background:#F4EDE0;color:#8A6D2F}
+
+  .donut-compact .donut-hold{width:170px;height:170px}
+  .donut-compact .donut-flex{grid-template-columns:170px 1fr}
+  .donut-compact .dc-v{font-size:17px}
+  @media(max-width:860px){ .donut-compact .donut-flex{grid-template-columns:1fr} }
   .pchg{display:inline-block;padding:3px 8px;border-radius:7px;font-size:12px;font-weight:900}
   .pchg.pos{background:rgba(24,153,107,.10);color:var(--up)}
   .pchg.neg{background:rgba(220,75,67,.10);color:var(--down)}
+
+  /* ---------- portfolio bento grid ---------- */
+  .pbento{display:grid;grid-template-columns:1.62fr 1fr;gap:16px;align-items:stretch;margin-top:2px}
+  .pbento>.pb-bar{grid-column:1/-1}
+  .pb-pos{grid-column:1}
+  .pb-side{grid-column:2;display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0}
+  .pb-ai{grid-column:1}
+  .pb-cal{grid-column:2}
+  .pb-hold{grid-column:1/-1}
+
+  .pcard{background:var(--card);border:1px solid var(--hairline);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);display:flex;flex-direction:column;min-width:0;min-height:0}
+  .pb-side>.pcard{flex:1 1 auto}
+  .pb-side>.pb-alloc{flex:0 0 auto}
+  .pc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+  .pc-head h4{margin:0;font-size:14.5px;font-weight:900;letter-spacing:-.01em;color:var(--ink);line-height:1.2}
+  .pc-head p{margin:3px 0 0;font-size:11.5px;color:var(--muted);font-weight:600}
+  .pc-note{font-size:10px;color:var(--muted);font-weight:900;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;padding-top:3px}
+  .pc-cap{color:var(--muted);font-size:11.5px;line-height:1.55;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--hairline)}
+  .pc-body{flex:1;min-height:0}
+  .pb-empty{color:var(--muted);font-size:13px;margin:2px}
+  .pb-pos .pc-cap,.pb-hist .pc-cap,.pb-alloc .pc-cap{margin-top:auto}
+
+  .pb-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .pb-bar .acct-toggle{margin:0}
+  .pb-bar-r{display:flex;align-items:center;gap:10px;margin-left:auto}
+  .pb-bar-r .seg button{padding:7px 12px;font-size:11px}
+  .pb-bar-r .pstatus{margin-left:2px;font-size:11.5px}
+  .pb-bar .acct-card{font-size:12px;padding:8px 13px}
+  .pb-bar .pbtn{padding:8px 13px;font-size:11.5px}
+
+  /* Positions -- card tiles (Eli, Sep 2026). The old diverging-bar rows put each logo
+     INSIDE a right-aligned name column, so every icon landed at a different x depending
+     on how long its ticker was -- that is the "staggered left/right" look. A tile gives
+     every position the same frame: the logo always sits in the same corner of its card,
+     which is also what lets it be 52px instead of 20px. */
+  .pb-pos-body{flex:1;min-height:240px;max-height:600px;overflow-y:auto;overflow-x:hidden;padding-right:6px;
+    -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 46px),rgba(0,0,0,0) 100%);
+    mask-image:linear-gradient(to bottom,#000 calc(100% - 46px),rgba(0,0,0,0) 100%)}
+  .ptiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+  .ptile{position:relative;display:flex;flex-direction:column;gap:12px;padding:14px 15px;border:1px solid var(--hairline);border-radius:15px;background:var(--paper);cursor:pointer;overflow:hidden;
+    transition:transform .16s cubic-bezier(.2,.7,.2,1), box-shadow .16s, border-color .16s}
+  .ptile:hover{transform:translateY(-2px);border-color:var(--gold);box-shadow:0 9px 24px rgba(0,0,0,.09)}
+  .ptile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--tile-accent,var(--hairline))}
+  .ptile-top{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px}
+  .ptile-logo{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;position:relative;overflow:hidden;
+    font-size:14px;font-weight:900;color:#fff;letter-spacing:-.03em;box-shadow:inset 0 0 0 1px rgba(0,0,0,.07)}
+  .ptile-id{min-width:0;display:flex;flex-direction:column;gap:2px}
+  .ptile-id b{font-size:17px;font-weight:900;letter-spacing:-.02em;line-height:1.1}
+  .ptile-id span{font-size:11.5px;color:var(--muted);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ptile-chg{text-align:right;white-space:nowrap;font-size:19px;font-weight:900;letter-spacing:-.02em;line-height:1.15}
+  .ptile-chg small{display:block;font-size:11.5px;font-weight:800;letter-spacing:0;opacity:.75}
+  .ptile-foot{display:grid;grid-template-columns:minmax(0,1fr) 104px;align-items:end;gap:12px}
+  .ptile-val b{display:block;font-size:15.5px;font-weight:900;letter-spacing:-.01em}
+  .ptile-val span{display:block;font-size:11px;color:var(--muted);font-weight:700;margin-top:3px}
+  .ptile-spark{height:38px}
+  .ptile-spark svg{display:block;width:100%;height:38px}
+  .ptile-w{height:4px;border-radius:99px;background:var(--hairline);overflow:hidden}
+  .ptile-w i{display:block;height:100%;border-radius:99px;background:var(--tile-accent,var(--gold))}
+  .ptile.cash{background:var(--card);cursor:default}
+  .ptile.cash:hover{transform:none;border-color:var(--hairline);box-shadow:none}
+  @media(max-width:1120px){ .ptiles{grid-template-columns:1fr} }
+
+  /* ---------- AI Insight: generated on demand, one holding at a time ---------- */
+  .ins-pick{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+  .ins-chip{appearance:none;font:inherit;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--hairline);background:var(--card);
+    color:var(--ink);border-radius:999px;padding:4px 13px 4px 4px;font-size:12.5px;font-weight:800;cursor:pointer;transition:all .15s}
+  .ins-chip:hover{border-color:var(--gold)}
+  .ins-chip.on{background:var(--ink2);color:var(--gold);border-color:var(--ink2)}
+  .ins-chip .mk{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:8px;font-weight:900;color:#fff;position:relative;overflow:hidden;flex-shrink:0}
+  .ins-empty{color:var(--muted);font-size:13.5px;line-height:1.65;padding:10px 2px}
+  .ins-head{display:flex;align-items:center;gap:11px;padding:2px 0 10px;border-bottom:1px solid var(--hairline);margin-bottom:10px}
+  .ins-head .mk{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:10px;font-weight:900;color:#fff;position:relative;overflow:hidden;flex-shrink:0}
+  .ins-head-t{min-width:0;flex:1}
+  .ins-head-t b{display:block;font-size:15px;font-weight:900;letter-spacing:-.01em}
+  .ins-head-t span{display:block;font-size:11.5px;color:var(--muted);font-weight:600}
+  .ins-verdict{font-size:14px;line-height:1.6;font-weight:800;color:var(--ink);margin:0 0 6px}
+  .ins-row{display:grid;grid-template-columns:8px 1fr;gap:11px;align-items:start;padding:7px 0;font-size:13.5px;line-height:1.6}
+  .ins-row i{width:8px;height:8px;border-radius:50%;margin-top:7px}
+  .ins-foot{color:var(--muted);font-size:11.5px;line-height:1.55;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--hairline)}
+  .ins-regen{appearance:none;font:inherit;font-size:11px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;background:none;
+    border:1px solid var(--hairline);border-radius:8px;color:var(--muted);padding:6px 11px;cursor:pointer;flex-shrink:0}
+  .ins-regen:hover{border-color:var(--gold);color:var(--gold-dark)}
+
+  .donut-mini{grid-template-columns:132px 1fr;gap:14px}
+  .donut-mini .donut-hold{width:132px;height:132px}
+  .donut-mini .dc-l{font-size:8.5px;letter-spacing:.12em}
+  .donut-mini .dc-v{font-size:15px;margin-top:1px}
+  .donut-mini .dc-s{font-size:10px;margin-top:1px}
+  .donut-mini .plegend{flex-direction:column;flex-wrap:nowrap;gap:2px;align-items:flex-start;max-height:152px;overflow-y:auto}
+  .donut-mini .plg{font-size:11px;padding:3px 7px;font-weight:800}
+
+  .pb-cal-list{display:flex;flex-direction:column;gap:11px}
+  .pb-cal-item{display:flex;align-items:center;gap:10px}
+  .pb-cal-item.crypto .cal-date{background:#F4EDE0;color:#8A6D2F}
+
+  .pb-ranges{display:flex;width:100%}
+  .pb-ranges button{flex:1;padding:6px 3px;font-size:10px;letter-spacing:.03em}
+  .pb-histhead{margin:10px 0 2px;color:var(--muted);font-size:11.5px;font-weight:700}
+  .pb-ai .ai-head{margin-bottom:10px}
+  .pb-ai .hn-row{padding:7px 0}
+  .pb-ai .chart-cap{margin-top:auto}
+
+  .pb-hold-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .pb-hold-tools .seg button{padding:7px 11px;font-size:10.5px}
+  .pb-hold-tools .psearch{margin-left:0}
+  .pb-hold-tools .psearch input{width:196px;padding:8px 12px 8px 30px;font-size:12.5px}
+  .pcard .ptable-wrap{background:none;border:none;box-shadow:none;border-radius:0;margin:2px -18px -16px;width:calc(100% + 36px)}
+  .pcard .ptable th:first-child,.pcard .ptable td:first-child{padding-left:18px}
+  .pcard .ptable th:last-child,.pcard .ptable td:last-child{padding-right:18px}
+
+  @media(max-width:900px){
+    .pbento{grid-template-columns:1fr;gap:14px}
+    .pbento>*{grid-column:1}
+    .pb-bar-r{margin-left:0}
+    .pb-pos-body{max-height:340px}
+    .donut-mini{grid-template-columns:116px 1fr}
+    .donut-mini .donut-hold{width:116px;height:116px}
+  }
   @media(max-width:860px){
     .donut-flex{grid-template-columns:1fr;justify-items:center}
     .psearch input{width:150px}
@@ -1410,6 +1586,13 @@
   .wxm-pt{fill:var(--accent, var(--gold));stroke:var(--card);stroke-width:2;vector-effect:non-scaling-stroke}
   .wxm-bar{fill:color-mix(in srgb, var(--accent, var(--gold)) 55%, transparent)}
   .wxm-hi{position:absolute;top:-6px;transform:translateX(-50%);font-size:10.5px;font-weight:900;color:var(--accent-dark, var(--gold-dark));white-space:nowrap;pointer-events:none}
+  #wxmHit{cursor:crosshair}
+  .wxm-hair{stroke:color-mix(in srgb, var(--ink) 35%, transparent);stroke-width:1;vector-effect:non-scaling-stroke}
+  .wxm-hoverpt{fill:var(--card);stroke:var(--accent, var(--gold));stroke-width:2.4;vector-effect:non-scaling-stroke}
+  .wxm-tip{position:absolute;top:0;transform:translate(-50%,-100%);background:var(--ink);color:var(--card);font-size:11px;font-weight:800;
+    padding:4px 8px;border-radius:7px;white-space:nowrap;display:none;pointer-events:none;z-index:2;line-height:1.3}
+  .wxm-tip b{display:block;font-size:9px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin-bottom:1px}
+  .wxm-tip.right{transform:translate(-88%,-100%)}
   .wxm-x{position:relative;height:14px;margin-top:4px}
   .wxm-x span{position:absolute;transform:translateX(-50%);font-size:9.5px;font-weight:800;color:var(--muted);white-space:nowrap}
   .wxm-none{font-size:12.5px;color:var(--muted);padding:8px 0 4px}
@@ -1572,19 +1755,34 @@
   .desk-mood.up{background:color-mix(in srgb, var(--up) 14%, transparent);color:var(--up)} .desk-mood.down{background:color-mix(in srgb, var(--down) 14%, transparent);color:var(--down)}
   .desk-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:26px;margin-top:10px;align-items:start}
   @media(max-width:900px){.desk-grid{grid-template-columns:1fr;gap:18px}}
-  /* outlook rows */
-  .ol-row{display:grid;grid-template-columns:8px auto auto 1fr 14px;align-items:baseline;gap:10px;width:100%;text-align:left;
-          appearance:none;background:none;border:none;border-bottom:1px solid var(--hairline);padding:10px 2px;font:inherit;cursor:pointer}
-  .ol-row:last-of-type{border-bottom:none}
-  .ol-row:hover .ol-head{color:var(--ink)}
-  .ol-dot{width:8px;height:8px;border-radius:50%;align-self:center}
-  .ol-topic{font-size:14px;font-weight:900;letter-spacing:-.01em;white-space:nowrap}
-  .ol-stance{font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap;
-             border:1px solid var(--hairline);border-radius:999px;padding:2px 7px;align-self:center}
-  .ol-head{font-size:13.5px;line-height:1.45;color:var(--muted);min-width:0}
-  .ol-chev{font-size:12px;color:var(--muted);align-self:center;transition:transform .2s}
-  .ol-row.on .ol-chev{transform:rotate(180deg)} .ol-row.on .ol-topic{color:var(--gold-dark)}
-  .ol-detail{display:none} .ol-detail.on{display:block;padding:4px 2px 16px 28px;animation:fadein .22s ease}
+  /* outlook boxes -- Eli, Sep 2026 (round 2): "basically boxes for stocks, bonds, cash, etc,
+     each showing just the quick summary, with a logo, that look nice -- doesn't need to be
+     straight up and down, can be left/right and up/down from each other." So this is a real
+     grid of app-icon-style tiles now (not a stacked list of drop-down rows): tap a box and its
+     full take renders in ONE shared panel below the grid, rather than each row growing in
+     place, which is what let the grid stay a grid instead of collapsing into a list. */
+  .ol-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:10px}
+  .ol-box{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;
+          appearance:none;border:1px solid var(--hairline);background:var(--paper);border-radius:16px;
+          padding:14px 8px 12px;font:inherit;cursor:pointer;box-shadow:var(--shadow);
+          transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s ease,border-color .16s ease}
+  .ol-box:hover{transform:translateY(-2px);border-color:color-mix(in srgb, var(--gold) 45%, var(--hairline))}
+  .ol-box-ic{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;
+             background:color-mix(in srgb, var(--oc, var(--muted)) 16%, transparent)}
+  .ol-box-top{font-size:12.5px;font-weight:900;letter-spacing:-.01em;line-height:1.2}
+  .ol-box-stance{font-size:10px;font-weight:800;letter-spacing:.02em;color:var(--muted);line-height:1.3;min-height:2.4em}
+  .ol-box-dot{position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--oc, var(--muted))}
+  .ol-box.on{background:var(--card);border-color:var(--gold);box-shadow:0 0 0 1px var(--gold), var(--shadow)}
+  .ol-box.on .ol-box-top{color:var(--gold-dark)}
+  .ol-panel{margin-top:12px}
+  .ol-panel-empty{font-size:12.5px;color:var(--muted);padding:2px 2px 0}
+  .ol-panel-card{background:var(--card);border:1px solid color-mix(in srgb, var(--gold) 45%, var(--hairline));
+                 border-radius:16px;padding:15px 16px 18px;animation:fadein .2s ease}
+  .ol-panel-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .ol-panel-ic{width:30px;height:30px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px;
+               background:color-mix(in srgb, var(--oc, var(--muted)) 16%, transparent);flex-shrink:0}
+  .ol-panel-tt{font-size:15px;font-weight:900;letter-spacing:-.01em}
+  .ol-panel-hd{font-size:13px;color:var(--muted);line-height:1.4;margin-top:1px}
   .ol-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
   @media(max-width:760px){.ol-cols{grid-template-columns:1fr;gap:14px}}
   .ol-col{border-left:2px solid color-mix(in srgb, var(--gold) 40%, transparent);padding-left:12px}
@@ -1600,11 +1798,7 @@
   .ol-col:last-child li::before{background:color-mix(in srgb, var(--muted) 15%, transparent);color:var(--muted)}
   .ol-legacy{font-size:14px;line-height:1.6;margin:0}
   .ol-src{font-size:11px;color:var(--muted);margin-top:12px;line-height:1.4;padding-top:8px;border-top:1px solid var(--hairline)}
-  @media(max-width:640px){
-    .ol-row{grid-template-columns:8px auto 1fr 14px;row-gap:2px}
-    .ol-stance{grid-column:2;grid-row:2} .ol-head{grid-column:3/5;grid-row:2}
-    .ol-detail.on{padding-left:18px}
-  }
+  @media(max-width:560px){.ol-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
   /* board: two short blocks. YIELDS share one % axis (the comparison is the point);
      PRICES are just a number and the day's move -- an axis across $4,000 gold and $60
      crude would say nothing. */
@@ -1625,7 +1819,8 @@
   .rb-chip.down{background:color-mix(in srgb, var(--down) 14%, transparent);color:var(--down)}
   .rb-fill{position:absolute;left:0;top:50%;height:3px;border-radius:999px;transform:translateY(-50%);
            background:linear-gradient(90deg,color-mix(in srgb, var(--gold) 18%, transparent),color-mix(in srgb, var(--gold) 62%, transparent))}
-  .rb-l{font-size:11px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rb-l{font-size:11px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+  .rb-ic{font-size:12px;flex-shrink:0}
   .rb-track{position:relative;height:16px}
   .rb-grid{position:absolute;top:0;bottom:0;width:1px;background:color-mix(in srgb, var(--ink) 9%, transparent)}
   .rb-dot{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;background:var(--gold);transform:translate(-50%,-50%);
@@ -1886,7 +2081,8 @@ let PASS = null;
 // requests: Pages served 8-hour-stale data.json.enc bytes on every retry
 // while raw.githubusercontent.com served the current commit correctly.
 // See MEMORY.md.
-// RAW_BASE removed 2026-12-17: the site no longer loads data from raw.githubusercontent.com.
+// RAW_BASE removed Dec 2026: the original repo was blocked, so data files are
+// read from this site itself (same origin, which the service worker also caches).
 const $ = s => document.querySelector(s);
 /* Today's date in Eli's timezone as YYYY-MM-DD. Anything that means "today" should use this,
    never toISOString() (UTC -- which flips to tomorrow at 7pm CT) and never S.date.calendar
@@ -2053,7 +2249,8 @@ function fillDates(){
 }
 
 /* ================= loading ================= */
-/* Every data file goes through here: the same-origin copy -- which is what the service worker actually caches, so an offline
+/* Every data file goes through here. raw.githubusercontent.com first (see RAW_BASE), then
+   the same-origin copy -- which is what the service worker actually caches, so an offline
    launch (or a raw.githubusercontent hiccup) still opens the last editions it saw. Before
    this, every data fetch was cross-origin and the whole offline layer in sw.js was dead code. */
 async function fetchDataFile(path){
@@ -2162,107 +2359,6 @@ async function refreshManifestIfStale(force){
 document.addEventListener("visibilitychange", () => { if(!document.hidden) refreshManifestIfStale(false); });
 window.addEventListener("focus", () => refreshManifestIfStale(false));
 setInterval(() => { if(!document.hidden) refreshManifestIfStale(false); }, 10*60*1000);
-
-/* ================= market ================= */
-/* Markets is no longer a standalone tab — buildMarketHTML(d) returns the full
-   markets section markup so it can be embedded inside the News front page. */
-function buildMarketHTML(d){
-  let h = "";
-
-  h += `<div class="kicker">Index Scoreboard</div><div class="grid cols-5">`;
-  (d.indices||[]).forEach(ix => {
-    const neutral = /vix/i.test(ix.name);
-    const c = neutral ? "neutral" : cls(ix.pct);
-    const arrow = ix.pct>0?"▲":ix.pct<0?"▼":"—";
-    h += `<div class="card"><div class="lbl">${esc(ix.name)}</div><div class="big">${esc(ix.level)}</div>
-      <div class="chg ${c}">${arrow} ${fmtPct(ix.pct)}<span class="pts">${esc(ix.pts||"")}</span></div></div>`;
-  });
-  h += `</div>`;
-
-  h += `<div class="kicker">What Moved Markets</div><div class="items">`;
-  (d.drivers||[]).forEach((it,i) => h += `<div class="item"><div class="num">${String(i+1).padStart(2,"0")}</div><p><b>${esc(it.lead)}</b> ${esc(it.body)}</p></div>`);
-  h += `</div>`;
-
-  h += `<div class="kicker">Index Performance · % Change</div><div class="chart-card"><div class="vchart" id="vchart"></div>`;
-  if(d.indexChartCaption) h += `<div class="chart-cap">${esc(d.indexChartCaption)}</div>`;
-  h += `</div>`;
-
-  h += `<div class="kicker">Biggest Movers</div><div class="grid cols-2">`;
-  h += `<div class="card mover-col"><h4 class="up">▲ Leaders</h4>`;
-  (d.winners||[]).forEach(m => h += `<div class="mover"><span class="tk">${esc(m.ticker)}</span><span class="nm">${esc(m.name)}</span><span class="pc up">${fmtPct(m.pct)}</span></div>`);
-  h += `</div><div class="card mover-col"><h4 class="down">▼ Laggards</h4>`;
-  (d.losers||[]).forEach(m => h += `<div class="mover"><span class="tk">${esc(m.ticker)}</span><span class="nm">${esc(m.name)}</span><span class="pc down">${fmtPct(m.pct)}</span></div>`);
-  h += `</div></div>`;
-  if(d.moversCaption) h += `<p class="chart-cap" style="border:none;padding-top:8px">${esc(d.moversCaption)}</p>`;
-
-  h += `<div class="kicker">Sector Performance · The Day</div><div class="chart-card"><div class="hchart" id="hchart"></div>`;
-  if(d.sectorCaption) h += `<div class="chart-cap">${esc(d.sectorCaption)}</div>`;
-  h += `</div>`;
-
-  h += `<div class="kicker">Rates, Commodities &amp; The Fed</div><div class="grid cols-4">`;
-  (d.stats||[]).forEach(st => h += `<div class="card"><div class="lbl">${esc(st.label)}</div><div class="big" style="font-size:20px">${esc(st.value)}</div><div class="chg neutral" style="font-weight:400;font-size:12.5px;line-height:1.5">${esc(st.note||"")}</div></div>`);
-  h += `</div>`;
-
-  h += `<div class="kicker">Outlook &amp; Catalysts</div><div>`;
-  /* week-ahead only: the Running Outlook board lives on `outlookBoard`, but guard anyway so a
-     brief that puts the wrong shape here can never render a wall of blank rows again. */
-  (d.outlook||[]).filter(o => o && o.date && o.lead).forEach(o => h += `<div class="outlook-row"><div class="od">${esc(o.date)}</div><p><b>${esc(o.lead)}</b> ${esc(o.body)}</p></div>`);
-  h += `</div>`;
-
-  if(d.bottomLine) h += `<div class="kicker">Bottom Line</div><div class="callout"><div class="lbl">Bottom Line</div><p>${esc(d.bottomLine)}</p></div>`;
-  return h;
-}
-function wireMarketCharts(d){
-  drawVChart(d.indices||[]); drawHChart(d.sectors||[]);
-}
-
-function drawVChart(indices){
-  const el = $("#vchart"); if(!el) return;
-  const data = indices.map(ix => ({name:ix.name.replace(/\s*composite/i,""), pct:ix.pct, neutral:/vix/i.test(ix.name)}));
-  const H = 176, LBL = 34;                                  // chart height, label strip
-  const posMax = Math.max(0, ...data.map(d=>d.pct));
-  const negMax = Math.max(0, ...data.map(d=>-d.pct));
-  const range = Math.max(.1, posMax + negMax);
-  const baseFromBottom = LBL + (negMax/range)*H;            // px position of the zero line
-  el.innerHTML = `<div class="baseline" style="bottom:${baseFromBottom}px"></div>`;
-  data.forEach((d,i) => {
-    const hgt = Math.max(4, Math.abs(d.pct)/range * H);
-    const color = d.neutral ? "var(--topbar-muted)" : d.pct>=0 ? "var(--up)" : "var(--down)";
-    const wrap = document.createElement("div");
-    wrap.className = "vbar-wrap";
-    wrap.style.left = (i*(100/data.length)) + "%"; wrap.style.width = (100/data.length)+"%";
-    if(d.pct>=0){
-      wrap.innerHTML = `<div class="vbar" style="background:${color};bottom:${baseFromBottom}px;height:0"></div>
-        <div class="vbar-pct ${d.neutral?"neutral":"up"}" style="bottom:${baseFromBottom+hgt+8}px">${fmtPct(d.pct)}</div>
-        <div class="vbar-name">${esc(d.name)}</div>`;
-    }else{
-      const inside = hgt >= 26;   // label inside the bar when it fits; else just below the baseline-adjacent top
-      wrap.innerHTML = `<div class="vbar" style="background:${color};bottom:${baseFromBottom-hgt}px;height:0"></div>
-        <div class="vbar-pct" style="bottom:${inside ? baseFromBottom-hgt+8 : baseFromBottom+8}px;color:${inside?"#fff":"inherit"};z-index:2">${fmtPct(d.pct)}</div>
-        <div class="vbar-name">${esc(d.name)}</div>`;
-    }
-    el.appendChild(wrap);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{ wrap.querySelector(".vbar").style.height = hgt+"px"; }));
-  });
-}
-
-function drawHChart(sectors){
-  const el = $("#hchart"); if(!el) return;
-  const maxAbs = Math.max(.1, ...sectors.map(s=>Math.abs(s.pct)));
-  const negShare = 38; // % of track reserved left of midline
-  el.innerHTML = "";
-  sectors.forEach(s => {
-    const row = document.createElement("div"); row.className = "hrow";
-    const w = Math.abs(s.pct)/maxAbs * (s.pct>=0 ? (100-negShare) : negShare) * 0.96;
-    const pos = s.pct>=0;
-    row.innerHTML = `<div class="hname">${esc(s.name)}</div>
-      <div class="htrack"><div class="hmid"></div>
-      <div class="hbar" style="background:${pos?"var(--up)":"var(--down)"};${pos?`left:${negShare}%;justify-content:flex-end`:`right:${100-negShare}%;justify-content:flex-start`};width:0">
-      <span style="color:#fff">${fmtPct(s.pct)}</span></div></div>`;
-    el.appendChild(row);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{ row.querySelector(".hbar").style.width = w+"%"; }));
-  });
-}
 
 /* ================= news (front-page) ================= */
 /* category → pill color, keyed off section title keywords */
@@ -2440,9 +2536,11 @@ async function renderNews(d){
   const sections = (d.sections||[]).filter(s => (s.items||[]).length);
 
   /* masthead + section nav + body container */
+  // Eli, Sep 2026: dropped the Markets sub-view from News -- the Running Outlook on Home
+  // covers markets now, so this nav no longer offers it (showNewsView("markets") stays
+  // reachable in code only for old bookmarked links / S.pendingNewsView, harmlessly unused).
   let nav = `<button data-nv="front" class="on">Front Page</button>`;
   sections.forEach((s,si) => nav += `<button data-nv="${si}">${esc(secShort(s.title))}</button>`);
-  nav += `<button data-nv="markets">Markets</button>`;
 
   p.innerHTML = `<div class="np-masthead">
       <div class="np-tagline"><span>${esc(dateLabel)}</span><span>Private Edition</span></div>
@@ -2586,40 +2684,13 @@ function showNewsView(view){
       </section>
       ${cards ? `<div class="nw-grid">${cards}</div>` : ""}
       ${more ? `<div class="nw-k">More in this edition</div><div class="nw-list">${more}</div>` : ""}
-      <div class="np-mkt" id="npMkt" style="margin-top:22px">
-        <div class="ms-head"><span class="ms-kick">Markets · At the Close</span><span class="ms-open">Full market brief →</span></div>
-        <div id="msBody"><div class="ms-foot">Loading the latest close…</div></div>
-      </div>${d.sources ? `<p class="sources" style="margin-top:20px">Sources: ${esc(d.sources)}</p>` : ""}`;
+      ${d.sources ? `<p class="sources" style="margin-top:20px">Sources: ${esc(d.sources)}</p>` : ""}`;
     openHandlers();
-    wireMarketsStrip();
     return;
   }
 
-  if(view === "markets"){
-    setNavActive("markets");
-    body.innerHTML = `<button class="np-back" id="npBack">← Back to Front Page</button><div id="mktMount"><div class="spinner" style="margin:30px auto"></div></div>`;
-    $("#npBack").addEventListener("click", () => { showNewsView("front"); setNavActive("front"); });
-    const fill = (md) => {
-      const mount = $("#mktMount"); if(!mount) return;
-      let mh = `<div class="mkt-banner">
-        <div class="mb-l"><div class="mb-k">Markets · Day Close</div>
-          <div class="mb-t">${esc((md.headline||"").replace(/\n/g," "))}</div>
-          <div class="mb-s">${esc(md.subtitle||"")}</div></div>
-        <div class="mb-date">${esc(md.dateline || niceDate(md.date))} · U.S. Equities Close</div>
-      </div>` + buildMarketHTML(md);
-      if(md.sources) mh += `<p class="sources">Market sources: ${esc(md.sources)}</p>`;
-      mount.innerHTML = mh;
-      wireMarketCharts(md);
-    };
-    if(S.marketBrief) fill(S.marketBrief);
-    else {
-      const latest = (S.manifest?.market || [])[0];
-      if(!latest){ $("#mktMount").innerHTML = `<div class="empty">No market brief published yet.</div>`; return; }
-      fetchDay("market", latest).then(md => { S.marketBrief = md; if($("#mktMount")) fill(md); })
-        .catch(() => { if($("#mktMount")) $("#mktMount").innerHTML = `<div class="empty">The latest market brief couldn't be loaded.</div>`; });
-    }
-    return;
-  }
+  // Eli, Sep 2026: the full Markets brief (and its "At the Close" strip on the front page)
+  // is gone entirely -- the Running Outlook on Home covers markets now.
 
   if(typeof view === "string" && view.startsWith("article:")){
     const [, siS, iiS] = view.split(":"); const si = Number(siS), ii = Number(iiS);
@@ -2744,7 +2815,9 @@ function fmtHour(hh){ const h = Number(hh); if(isNaN(h)) return esc(String(hh));
    The scheduled task's hourly[] is empty on many days, so the site pulls its own
    forecast for Franklin, TN (ZIP 37064). WMO weather codes are mapped to the same
    condition strings wxGlyph() already understands. Cached on S.wx for the session. */
-const WX_LOC = { lat: 35.925, lon: -86.869, label: "Franklin, TN" };
+/* Eli, Sep 2026: pin this to the actual centroid of ZIP 37064 (Franklin, TN), not a rough
+   guess -- the old (35.925, -86.869) was noticeably off. */
+const WX_LOC = { lat: 35.923, lon: -86.888, label: "Franklin, TN 37064" };
 function wmoText(code, isDay){
   const c = Number(code);
   if(c === 0) return isDay ? "Sunny" : "Clear";
@@ -2940,12 +3013,63 @@ function wxMetricHTML(hrs, key){
   const ticks = pts.map((p,i) => (i % step === 0 || i === pts.length - 1)
     ? `<span style="left:${(X(i)/W*100).toFixed(2)}%">${fmtHour(p.t)}</span>` : "").join("");
   const note = m.note ? m.note(maxP.v) : "";
-  return `<div class="wxm">
-    <div class="wxm-k">${m.label}<span>${m.fmt(minP.v)} → ${m.fmt(maxP.v)}${note ? " · " + esc(note) : ""}</span></div>
-    <div class="wxm-c"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${body}</svg>${
-      minP.v === maxP.v ? "" : `<b class="wxm-hi" style="left:${Math.min(92, Math.max(8, X(pts.indexOf(maxP))/W*100)).toFixed(2)}%">${m.fmt(maxP.v)}</b>`}</div>
+  return `<div class="wxm" data-w="${W}" data-h="${H}">
+    <div class="wxm-k">${m.label}<span id="wxmReadout">${m.fmt(minP.v)} → ${m.fmt(maxP.v)}${note ? " · " + esc(note) : ""}</span></div>
+    <div class="wxm-c"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${body}
+      <line id="wxmHair" x1="0" x2="0" y1="0" y2="${H}" class="wxm-hair" style="display:none"/>
+      <circle id="wxmDot" r="4" class="wxm-hoverpt" style="display:none"/>
+      <rect x="0" y="0" width="${W}" height="${H}" fill="transparent" id="wxmHit"/>
+    </svg>${
+      minP.v === maxP.v ? "" : `<b class="wxm-hi" style="left:${Math.min(92, Math.max(8, X(pts.indexOf(maxP))/W*100)).toFixed(2)}%">${m.fmt(maxP.v)}</b>`}
+      <div class="wxm-tip" id="wxmTip"></div></div>
     <div class="wxm-x">${ticks}</div>
   </div>`;
+}
+/* Hover-to-scrub for a metric chart built by wxMetricHTML: move across the hours and see the
+   real number for each one, same idea as the home-card sparkline. Eli, Sep 2026: "I should be
+   able to hover over each hour of the day to see the real numbers", not just the min/max. */
+function wireWxMetric(host, pts, m){
+  const wrap = host.querySelector(".wxm-c"), svg = host.querySelector("svg"), hit = host.querySelector("#wxmHit");
+  const hair = host.querySelector("#wxmHair"), dot = host.querySelector("#wxmDot"), tip = host.querySelector("#wxmTip");
+  const readout = host.querySelector("#wxmReadout");
+  if(!wrap || !svg || !hit || pts.length < 2) return;
+  const defaultReadout = readout ? readout.innerHTML : "";
+  const W = +host.querySelector(".wxm").dataset.w, H = +host.querySelector(".wxm").dataset.h;
+  const vals = pts.map(p => p.v);
+  let lo = Math.min(...vals), hi = m.max != null ? m.max : Math.max(...vals);
+  if(m.zero) lo = 0;
+  if(hi - lo < 1e-6) hi = lo + 1;
+  const pad = (hi - lo) * 0.12; const LO = m.zero ? lo : lo - pad, HI = hi + pad;
+  const X = i => (pts.length === 1 ? W/2 : i / (pts.length - 1) * W);
+  const Y = v => H - ((v - LO) / (HI - LO)) * H;
+  const move = clientX => {
+    const r = svg.getBoundingClientRect();
+    const px = Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * W;
+    let idx = 0, best = Infinity;
+    pts.forEach((p,i) => { const d = Math.abs(X(i) - px); if(d < best){ best = d; idx = i; } });
+    const p = pts[idx];
+    hair.setAttribute("x1", X(idx)); hair.setAttribute("x2", X(idx)); hair.style.display = "";
+    dot.setAttribute("cx", X(idx)); dot.setAttribute("cy", Y(p.v)); dot.style.display = "";
+    if(readout) readout.innerHTML = `${fmtHour(p.t)} · ${m.fmt(p.v)}`;
+    if(tip){
+      tip.innerHTML = `<b>${fmtHour(p.t)}</b>${m.fmt(p.v)}`;
+      tip.style.display = "block";
+      const wr = wrap.getBoundingClientRect();
+      let left = (X(idx)/W) * wr.width;
+      left = Math.max(4, Math.min(wr.width - 4, left));
+      tip.style.left = left + "px";
+      tip.classList.toggle("right", left > wr.width * 0.72);
+    }
+  };
+  const leave = () => {
+    hair.style.display = "none"; dot.style.display = "none";
+    if(tip) tip.style.display = "none";
+    if(readout) readout.innerHTML = defaultReadout;
+  };
+  hit.addEventListener("mousemove", e => move(e.clientX));
+  hit.addEventListener("mouseleave", leave);
+  hit.addEventListener("touchmove", e => { if(e.touches[0]) move(e.touches[0].clientX); }, {passive:true});
+  hit.addEventListener("touchend", leave);
 }
 
 async function renderWeatherPanel(){
@@ -3011,6 +3135,8 @@ async function renderWeatherPanel(){
     btn.classList.add("on"); btn.setAttribute("aria-expanded","true");
     mslot.innerHTML = wxMetricHTML(todayHrs, key);
     mslot.classList.add("on");
+    const m0 = WX_METRICS[key];
+    if(m0){ const pts0 = (todayHrs||[]).map(h => ({t:h.t, v:m0.pick(h)})).filter(p => p.v!=null && !isNaN(p.v)); wireWxMetric(mslot, pts0, m0); }
   }));
 
   // expandable day detail: that day's hours plus its own stat line
@@ -3040,6 +3166,8 @@ async function renderWeatherPanel(){
         b.classList.add("on");
         dslot.innerHTML = wxMetricHTML(hrs, b.dataset.metric);
         dslot.classList.add("on");
+        const m1 = WX_METRICS[b.dataset.metric];
+        if(m1){ const pts1 = (hrs||[]).map(h => ({t:h.t, v:m1.pick(h)})).filter(p => p.v!=null && !isNaN(p.v)); wireWxMetric(dslot, pts1, m1); }
       }));
     };
     row.addEventListener("click", open);
@@ -3522,48 +3650,6 @@ function wireTickerWall(){
   pAutoFetch();
 }
 
-/* markets strip for the News front page — index scoreboard + the day's biggest movers,
-   pulled from the latest published market brief. Clicking opens the full Markets view. */
-function wireMarketsStrip(){
-  const card = $("#npMkt"); if(!card) return;
-  card.addEventListener("click", () => { showNewsView("markets"); setNavActive("markets"); window.scrollTo({top:0,behavior:"smooth"}); });
-
-  const fill = md => {
-    const mount = $("#msBody"); if(!mount) return;
-    const idx = (md.indices||[]).slice(0,5);
-    const maxAbs = Math.max(.15, ...idx.map(i => Math.abs(i.pct||0)));
-    let tiles = "";
-    idx.forEach(ix => {
-      const neutral = /vix/i.test(ix.name||"");
-      const c = neutral ? "neutral" : cls(ix.pct);
-      const arrow = ix.pct>0 ? "▲" : ix.pct<0 ? "▼" : "—";
-      const col = neutral ? "var(--topbar-muted)" : ix.pct>=0 ? "var(--up)" : "var(--down)";
-      const w = Math.max(8, Math.abs(ix.pct||0)/maxAbs*100);
-      tiles += `<div class="ms-tile"><div class="mt-n">${esc((ix.name||"").replace(/\s*composite/i,""))}</div>
-        <div class="mt-v">${esc(ix.level||"")}</div>
-        <div class="mt-c ${c}">${arrow} ${fmtPct(ix.pct||0)}</div>
-        <div class="mt-bar" style="background:${col}" data-w="${w.toFixed(1)}"></div></div>`;
-    });
-    const mv = [].concat((md.winners||[]).slice(0,2).map(m => ({...m, up:true})),
-                         (md.losers||[]).slice(0,2).map(m => ({...m, up:false})));
-    const movers = mv.length ? `<div class="ms-movers">` + mv.map(m =>
-        `<span class="ms-mv ${m.up?"up":"down"}">${esc(m.ticker)} ${fmtPct(m.pct)}<span>${esc((m.name||"").split(/[ ,]/)[0])}</span></span>`).join("") + `</div>` : "";
-    mount.innerHTML = `<div class="ms-head-line">${esc((md.headline||"").replace(/\n/g," "))}</div>
-      <div class="ms-grid">${tiles}</div>${movers}
-      <div class="ms-foot">${esc(md.dateline || niceDate(md.date))} · U.S. equities close · tap for the full brief</div>`;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      mount.querySelectorAll(".mt-bar").forEach(b => { b.style.width = b.dataset.w + "%"; });
-    }));
-  };
-
-  if(S.marketBrief){ fill(S.marketBrief); return; }
-  const latest = (S.manifest && S.manifest.market || [])[0];
-  if(!latest){ const m = $("#msBody"); if(m) m.innerHTML = `<div class="ms-foot">No market brief published yet.</div>`; return; }
-  fetchDay("market", latest)
-    .then(md => { S.marketBrief = md; if($("#msBody")) fill(md); })
-    .catch(() => { const m = $("#msBody"); if(m) m.innerHTML = `<div class="ms-foot">The latest market brief couldn't be loaded.</div>`; });
-}
-
 function renderEventsList(arr, fallbackDate, opts){
   if(!(arr||[]).length) return "";
   let x = `<div class="events">`;
@@ -3666,13 +3752,17 @@ function buildTodayScheduleHTML(todayList, todayDate){
         `<span class="dv-chip" title="${esc(a.where || a.title)}">${esc(a.title)}</span>`).join("")}</div></div>`
     : "";
 
+  // Eli, Sep 2026: "the Today tab should always show a timeline, like the day view of Google
+  // Calendar -- if there's nothing on the calendar you can still show the green check, but it
+  // should still show the timing throughout the day." So the hour grid always renders; an
+  // empty day just gets the check banner above it instead of replacing it.
   return `<div class="bento-card agenda-card">
     <div class="tc-head"><span class="h">Today</span><span class="tc-head-ctrl"><span class="tc-sub">${list.length ? `${list.length} ${list.length===1?"item":"items"}` : ""}</span></span></div>
-    ${list.length ? `${allDayBand}
-      <div class="dv-scroll" id="dvScroll"><div class="dv-grid" style="height:${span/60*DAY_HOUR_PX}px">
-        ${hours}<div class="dv-body">${blocks}${nowLine}</div>
-      </div></div>`
-    : `<div class="tc-empty"><span class="tc-empty-check">✓</span>Nothing on the calendar today.</div>`}
+    ${!list.length ? `<div class="tc-empty tc-empty-inline"><span class="tc-empty-check">✓</span>Nothing on the calendar today.</div>` : ""}
+    ${allDayBand}
+    <div class="dv-scroll" id="dvScroll"><div class="dv-grid" style="height:${span/60*DAY_HOUR_PX}px">
+      ${hours}<div class="dv-body">${blocks}${nowLine}</div>
+    </div></div>
   </div>`;
 }
 function fmtMinLabel(m){
@@ -3780,7 +3870,18 @@ function todoRowsHTML(items){
       : (t.due
           ? `<span class="ti-chip${overdue?" overdue":""}" data-action="due-edit">${esc(dueChipLabel(t.due))}<span class="ti-chip-x" data-action="due-clear" title="Clear due date">×</span></span>`
           : `<button type="button" class="ti-icon-btn" data-action="due-add" title="Set due date">+ due</button>`);
-    const checkedPending = pendingComplete.has(t.id);
+    const pending = pendingComplete.get(t.id);
+    const checkedPending = !!pending;
+    // Eli, Sep 2026: "the green bar starts to go right to left, but it gets removed from the
+    // list before it completely finishes." Root cause: a re-render mid-countdown (someone else
+    // edits a to-do, the list re-sorts, etc.) rebuilds this row from scratch, which used to
+    // reinsert the bar with a fresh 3s animation -- restarting it from full width -- while the
+    // ORIGINAL 3000ms completion timer kept running on its own original schedule underneath.
+    // The bar would still be mid-shrink, sometimes barely started, when the real timer fired
+    // and pulled the row out from under it. A negative animation-delay resumes the bar at the
+    // correct visual position (already-elapsed time) no matter how many times the row gets
+    // rebuilt, so it always finishes exactly when the row actually disappears.
+    const undoElapsedMs = pending ? Math.max(0, Date.now() - pending.startedAt) : 0;
     const divider = (i === firstChillIdx && firstChillIdx > 0) ? `<div class="ti-divider"></div>` : "";
     const arriving = todoMoving.get(t.id) === kind;
     if(arriving) setTimeout(() => todoMoving.delete(t.id), 900);
@@ -3798,7 +3899,7 @@ function todoRowsHTML(items){
         <button type="button" class="ti-icon-btn${subitems.length?" active":""}" data-action="sub-toggle" title="Checklist">☰${subitems.length?` ${subDone}/${subitems.length}`:""}</button>
         <span class="ti-del" data-action="remove" title="Remove">✕</span>
       </div>
-      ${checkedPending ? `<div class="ti-undo-bar"><span></span></div>` : ""}
+      ${checkedPending ? `<div class="ti-undo-bar"><span style="animation-delay:-${undoElapsedMs}ms"></span></div>` : ""}
       <div class="ti-note-wrap" style="display:${noteOn?"block":"none"}"><div class="ti-note"><textarea placeholder="Add a note…">${esc(t.note||"")}</textarea></div></div>
       <div class="ti-sub-wrap" style="display:${subOn?"block":"none"}">${subChecklistHTML(subitems)}</div>
     </div>`;
@@ -3859,7 +3960,7 @@ function wireTodoRows(root){
       // Aug 2026.
       if(!e.target.closest(".ti-check")) return;
       if(pendingComplete.has(id)){
-        clearTimeout(pendingComplete.get(id));
+        clearTimeout(pendingComplete.get(id).timer);
         pendingComplete.delete(id);
         item.classList.remove("ti-checked");
         const bar = item.querySelector(".ti-undo-bar");
@@ -3876,13 +3977,13 @@ function wireTodoRows(root){
         item.classList.add("ti-completing");
         setTimeout(() => { if(window.__todosApi) window.__todosApi.remove(id); }, 360);
       }, 3000);
-      pendingComplete.set(id, timer);
+      pendingComplete.set(id, { timer, startedAt: Date.now() });
       return;
     }
 
     e.stopPropagation();
     if(action === "remove"){
-      if(pendingComplete.has(id)){ clearTimeout(pendingComplete.get(id)); pendingComplete.delete(id); }
+      if(pendingComplete.has(id)){ clearTimeout(pendingComplete.get(id).timer); pendingComplete.delete(id); }
       if(window.__todosApi) window.__todosApi.remove(id);
     } else if(action === "kind-toggle"){
       /* Eli, Sep 2026: "I would like toggling from urgent to chill on the to dos to have a
@@ -4319,7 +4420,33 @@ async function renderNowStrip(d){
   const auto = (d.countdowns || []).map(c => ({...c, id: c.id || "cal:" + c.date + ":" + c.label}));
   const byId = new Map();
   base.concat(auto, ov.added).forEach(c => { if(c && c.id && !ov.hidden.includes(c.id)) byId.set(c.id, c); });
-  const list = [...byId.values()];
+  // Sep 2026 bug (Eli): "duplicates of everything ... delete doesn't stick." Base (Firestore),
+  // auto (calendar) and ov.added (the local fallback used before Firestore/an add ever synced)
+  // can all describe the SAME real-world event under three different ids, so byId (keyed on id)
+  // let every one of them through as its own tile -- and deleting the one you clicked only hid
+  // that one id, so its same-event sibling reappeared on the next render and looked like the
+  // delete hadn't worked. Group by label+date (the only thing a person actually reads) so
+  // duplicates collapse into one tile that remembers every id behind it; nowRemove/nowEdit then
+  // act on the whole group at once. Priority within a group follows the concat order above --
+  // Firestore > calendar > local -- so the editable, synced copy is the one that's kept.
+  const groups = new Map();
+  [...byId.values()].forEach(c => {
+    const key = (c.label || "").trim().toLowerCase() + "|" + (c.date || "");
+    if(!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(c);
+  });
+  let ovChanged = false;
+  const list = [];
+  groups.forEach(items => {
+    list.push({ ...items[0], siblingIds: items.map(x => x.id) });
+    // self-heal: a local-override entry that's now just a dead duplicate of the Firestore/
+    // calendar copy (left over from before it ever synced) gets quietly dropped so it stops
+    // duplicating on every future load, without the user having to hunt it down and delete it.
+    items.slice(1).forEach(dup => {
+      if(ov.added.some(a => a.id === dup.id)){ ov.added = ov.added.filter(a => a.id !== dup.id); ovChanged = true; }
+    });
+  });
+  if(ovChanged) nowSaveOverrides(ov);
   list.sort((a,b) => (a.date||"") < (b.date||"") ? -1 : 1).forEach(c => {
     if(!c.date) return;
     const n = daysUntil(c.date);
@@ -4327,7 +4454,8 @@ async function renderNowStrip(d){
     const big = n < 0 ? "Was" : n === 0 ? "Today" : n === 1 ? "1" : String(n);
     const unit = n < 0 ? "yesterday" : n === 0 ? "\u{1F389}" : n === 1 ? "day — tomorrow" : "days";
     const heat = n <= 2 ? "hot" : n <= 14 ? "warm" : "";
-    tiles.push({ id: c.id, cls: heat, icon: c.emoji || nowIcon(c.label, c.kind), label: c.label,
+    tiles.push({ id: c.id, siblingIds: c.siblingIds, cls: heat, icon: c.emoji || nowIcon(c.label, c.kind), label: c.label,
+                 date: c.date, kind: c.kind || "countdown",
                  big, unit, pct: nowProgress(n), editable: true,
                  local: ov.added.some(a => a.id === c.id) });
   });
@@ -4359,7 +4487,11 @@ async function renderNowStrip(d){
     const t = tiles[+b.dataset.i];
     b.addEventListener("click", e => {
       if(e.target.classList.contains("nt-x")){ nowRemove(t); return; }
-      if(t.go) t.go();
+      if(t.go){ t.go(); return; }
+      // Eli, Sep 2026: "I can't edit ones that are already there, I can just delete them --
+      // allow me to edit them too." Tapping anywhere on a countdown/deadline tile (that isn't
+      // the × or a navigational tile) now reopens the same editor, pre-filled, in edit mode.
+      if(t.editable){ openNowEditor(t); return; }
     });
   });
   const addBtn = $("#nowAdd");
@@ -4395,12 +4527,17 @@ function nowRemove(chip){
   const name = chip.label.replace(/ · [^·]*$/, "");
   if(!confirm(`Remove "${name}"?`)) return;
   const o = nowOverrides();
-  if(chip.local) o.added = o.added.filter(a => a.id !== chip.id);
-  else{
-    if(!o.hidden.includes(chip.id)) o.hidden.push(chip.id);
-    const api = window.__nowApi;
-    if(api && api.isReady() && !String(chip.id).startsWith("file:")) api.remove(chip.id);   // best effort: also drop it from the shared store
-  }
+  const api = window.__nowApi;
+  // Act on every id behind this tile (see the grouping note in renderNowStrip), not just
+  // chip.id -- otherwise deleting a merged duplicate only killed one twin and the other
+  // came right back on the next render, which is exactly what looked like "delete doesn't work."
+  (chip.siblingIds && chip.siblingIds.length ? chip.siblingIds : [chip.id]).forEach(id => {
+    if(o.added.some(a => a.id === id)) o.added = o.added.filter(a => a.id !== id);
+    else{
+      if(!o.hidden.includes(id)) o.hidden.push(id);
+      if(api && api.isReady() && !String(id).startsWith("file:")) api.remove(id);   // best effort: also drop it from the shared store
+    }
+  });
   nowSaveOverrides(o);
   renderNowStrip(nowLastDay);
 }
@@ -4412,31 +4549,68 @@ function nowAdd(label, date, kind){
   nowSaveOverrides(o);
   renderNowStrip(nowLastDay);
 }
+/* Edit an existing chip in place. A locally-added chip is just updated by id. A chip that came
+   from the calendar refresh, Firestore, or the seed file can't be mutated at its source, so
+   editing it hides the original (same mechanism as delete) and adds the edited version as a
+   new local chip -- from then on it behaves exactly like any other local, fully-editable chip. */
+function nowEdit(chip, label, date, kind){
+  const o = nowOverrides();
+  const api = window.__nowApi;
+  if(chip.local && (!chip.siblingIds || chip.siblingIds.length <= 1)){
+    const item = o.added.find(a => a.id === chip.id);
+    if(item){ item.label = label; item.date = date; item.kind = kind; }
+    else o.added.push({ id: chip.id, label, date, kind });
+  } else {
+    // Retire every id this tile represents (same as nowRemove) so editing a merged duplicate
+    // doesn't leave its sibling behind to reappear as a stale, unedited copy.
+    (chip.siblingIds && chip.siblingIds.length ? chip.siblingIds : [chip.id]).forEach(id => {
+      if(o.added.some(a => a.id === id)) o.added = o.added.filter(a => a.id !== id);
+      else{
+        if(!o.hidden.includes(id)) o.hidden.push(id);
+        if(api && api.isReady() && !String(id).startsWith("file:")) api.remove(id);
+      }
+    });
+    o.added.push({ id: "loc:" + Date.now().toString(36), label, date, kind });
+  }
+  nowSaveOverrides(o);
+  renderNowStrip(nowLastDay);
+}
 
-/* little inline editor for a new countdown/deadline chip */
-function openNowEditor(){
+/* inline editor for a countdown/deadline chip -- pass an existing tile to edit it in place,
+   or call with no argument to add a new one */
+function openNowEditor(existing){
   closeStockModal();
+  const isEdit = !!existing;
   const ov = document.createElement("div"); ov.className = "modal-overlay"; ov.id = "stockModalOverlay";
   const today = todayCT();
+  const startLabel = isEdit ? (existing.label || "").replace(/ · [^·]*$/, "") : "";
+  const startDate = isEdit ? (existing.date || "") : "";
+  const startKind = isEdit ? (existing.kind || "countdown") : "countdown";
   ov.innerHTML = `<div class="modal-card" style="max-width:420px">
     <button class="modal-close" id="nowClose">✕</button>
     <div class="eyebrow">Now strip</div>
-    <h2 style="font-size:20px;font-weight:900;margin:2px 0 14px">Add a countdown</h2>
-    <label class="now-f"><span>What</span><input type="text" id="nowLabel" maxlength="60" placeholder="e.g. Wedding, Taxes due, Trip to Phuket"></label>
-    <label class="now-f"><span>Date</span><input type="date" id="nowDate" min="${today}"></label>
-    <div class="now-f"><span>Type</span><div class="seg" id="nowKind"><button type="button" data-k="countdown" class="on">Countdown</button><button type="button" data-k="deadline">Deadline</button></div></div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="pbtn" id="nowCancel">Cancel</button><button class="pbtn now-save" id="nowSave">Add</button></div>
+    <h2 style="font-size:20px;font-weight:900;margin:2px 0 14px">${isEdit ? "Edit" : "Add"} a countdown</h2>
+    <label class="now-f"><span>What</span><input type="text" id="nowLabel" maxlength="60" placeholder="e.g. Wedding, Taxes due, Trip to Phuket" value="${esc(startLabel)}"></label>
+    <label class="now-f"><span>Date</span><input type="date" id="nowDate" ${isEdit ? "" : `min="${today}"`} value="${esc(startDate)}"></label>
+    <div class="now-f"><span>Type</span><div class="seg" id="nowKind"><button type="button" data-k="countdown" class="${startKind === "countdown" ? "on" : ""}">Countdown</button><button type="button" data-k="deadline" class="${startKind === "deadline" ? "on" : ""}">Deadline</button></div></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
+      ${isEdit ? `<button class="pbtn" id="nowDelete" style="margin-right:auto">Delete</button>` : ""}
+      <button class="pbtn" id="nowCancel">Cancel</button><button class="pbtn now-save" id="nowSave">${isEdit ? "Save" : "Add"}</button>
+    </div>
   </div>`;
   document.body.appendChild(ov);
-  let kind = "countdown";
+  let kind = startKind;
   ov.querySelectorAll("#nowKind button").forEach(b => b.addEventListener("click", () => { kind = b.dataset.k; ov.querySelectorAll("#nowKind button").forEach(x => x.classList.toggle("on", x === b)); }));
   const close = () => ov.remove();
   ov.addEventListener("click", e => { if(e.target === ov) close(); });
   $("#nowClose").addEventListener("click", close); $("#nowCancel").addEventListener("click", close);
+  const delBtn = $("#nowDelete");
+  if(delBtn) delBtn.addEventListener("click", () => { close(); nowRemove(existing); });
   $("#nowSave").addEventListener("click", () => {
     const label = $("#nowLabel").value.trim(), date = $("#nowDate").value;
     if(!label || !date){ $("#nowLabel").focus(); return; }
-    nowAdd(label, date, kind); close();
+    if(isEdit) nowEdit(existing, label, date, kind); else nowAdd(label, date, kind);
+    close();
   });
   setTimeout(() => $("#nowLabel").focus(), 50);
 }
@@ -4460,7 +4634,7 @@ function eventStartMinutes(lead){
 const OUTLOOK_SEED = {
   asOf: "2026-09-10",
   items: [
-    { topic:"Stocks", stance:"Constructive", tone:"up",
+    { topic:"Stocks", stance:"Constructive, but stretched", tone:"up",
       headline:"Earnings are carrying this market, not valuation — and the gains are narrow.",
       short:[
         "Profits are growing about 24% this year and roughly half of that is AI infrastructure spend, so the index is expensive for a reason (Goldman Sachs Research, Ben Snider).",
@@ -4471,7 +4645,7 @@ const OUTLOOK_SEED = {
         "Vanguard and others have run 10-year U.S. equity return expectations in the mid single digits for a while — lower than the last decade, still ahead of cash.",
         "The practical conclusion is diversification, not an exit: the cure for a narrow market is owning the parts that haven't run, including international."],
       source:"Goldman Sachs Research (Ben Snider) · Charles Schwab (Liz Ann Sonders, Kevin Gordon)" },
-    { topic:"Bonds", stance:"Own them for income", tone:"up",
+    { topic:"Bonds", stance:"Higher for longer", tone:"up",
       headline:"The 10-year near 4.8% pays you to wait — the income is the part you can count on.",
       short:[
         "Yields in the high 4s do the work on their own: no one has to bet on a price rally to earn a decent return this year.",
@@ -4482,7 +4656,7 @@ const OUTLOOK_SEED = {
         "Bigger deficits argue for a steeper curve over time — that's an argument for owning the middle of the curve rather than reaching for 30-year paper.",
         "Bonds earn their keep as the ballast that lets someone stay invested in stocks; that job doesn't change with the level of rates."],
       source:"Morgan Stanley (Vishy Tirupattur, Martin Tobias) · J.P. Morgan (Jay Barry)" },
-    { topic:"Cash", stance:"Still paid, but on a clock", tone:"warn",
+    { topic:"Cash", stance:"Good yield, on a clock", tone:"warn",
       headline:"Cash now yields less than bonds — 3-month bills 3.95%, the 10-year 4.83%.",
       short:[
         "The curve is upward-sloping again, so cash is the lowest yield on the board — and it reprices the day the Fed moves.",
@@ -4493,7 +4667,7 @@ const OUTLOOK_SEED = {
         "After inflation, cash has historically returned close to zero over long stretches — it protects the number, not the purchasing power.",
         "The right long-run role for cash is a defined liquidity bucket sized in months of spending, not a market view."],
       source:"U.S. Treasury par yield curve · Bankrate money-market survey · Morgan Stanley (no 2026 cuts, two in 2027)" },
-    { topic:"The Fed", stance:"On hold", tone:"flat",
+    { topic:"The Fed", stance:"On hold, being tested", tone:"flat",
       headline:"A new chair, a market testing him, and no cuts priced until 2027.",
       short:[
         "Kevin Warsh is new in the chair, and new chairs reliably get an early test of their inflation credibility.",
@@ -4515,7 +4689,7 @@ const OUTLOOK_SEED = {
         "That's the case for owning real assets in small size and for not treating 2% as a permanent gravity.",
         "For a household, the durable defense is income that grows: equities and TIPS, not cash."],
       source:"BlackRock Investment Institute · Bureau of Labor Statistics CPI releases" },
-    { topic:"Mortgage rates", stance:"Drifting up", tone:"warn",
+    { topic:"Mortgage rates", stance:"Drifting higher", tone:"warn",
       headline:"30-year fixed at 6.76%, up from 6.35% a year ago.",
       short:[
         "Rates are higher than this time last year; the 15-year at 6.09% is the quiet opportunity for anyone who can carry the payment.",
@@ -4537,7 +4711,7 @@ const OUTLOOK_SEED = {
         "Sized at a few percent it's a diversifier; sized larger it's a bet on a specific monetary outcome.",
         "Real yields are still the main long-run driver: if bonds pay well after inflation, gold has to work harder."],
       source:"J.P. Morgan Commodities (Natasha Kaneva) · World Gold Council" },
-    { topic:"Crypto", stance:"Flow-driven", tone:"flat",
+    { topic:"Crypto", stance:"Flow-driven, high beta", tone:"flat",
       headline:"Spot-ETF flows now set the tone week to week.",
       short:[
         "Price is being set by fund flows and macro risk appetite, not by anything you can underwrite from fundamentals (IG's Axel Rudolph).",
@@ -4548,7 +4722,7 @@ const OUTLOOK_SEED = {
         "Fidelity and BlackRock research both frame it as a small satellite sleeve, rebalanced on a schedule — the discipline matters more than the thesis.",
         "There is still no consensus valuation model, so honesty about that is the professional answer."],
       source:"IG market analysis (Axel Rudolph) · BlackRock and Fidelity digital-asset research" },
-    { topic:"The dollar", stance:"Softer", tone:"flat",
+    { topic:"The dollar", stance:"Softer, but capped", tone:"flat",
       headline:"Bearish consensus, but solid U.S. growth caps how far it falls.",
       short:[
         "J.P. Morgan's Meera Chandan has been on the soft-dollar side; a weaker dollar quietly boosts returns on international funds.",
@@ -4562,6 +4736,16 @@ const OUTLOOK_SEED = {
   ]
 };
 const OUTLOOK_TONE = { up:"var(--up)", warn:"#D08A2C", down:"var(--down)", flat:"var(--muted)" };
+/* "a couple word summary before it drops down ... with a logo" -- an emoji badge per topic so
+   each box reads at a glance, matched loosely by name so a brief-sourced topic that isn't in
+   this exact list (or gets renamed) still gets something sensible instead of a blank icon. */
+const OUTLOOK_ICONS = [
+  [/stock|equit|s&p|nasdaq/i, "\u{1F4C8}"], [/bond|treasury|yield/i, "\u{1F4DC}"],
+  [/cash|money.?market/i, "\u{1F4B0}"], [/fed\b|federal reserve/i, "\u{1F3E6}"],
+  [/inflation|cpi/i, "\u{1F4CA}"], [/mortgage|housing/i, "\u{1F3E0}"],
+  [/gold/i, "\u{1F947}"], [/crypto|bitcoin|btc/i, "\u{1FA99}"], [/dollar|currency|fx/i, "\u{1F4B5}"]
+];
+const outlookIcon = topic => (OUTLOOK_ICONS.find(([re]) => re.test(topic || "")) || [])[1] || "\u{1F4CC}";
 /* An outlook entry off the brief is only trusted if it actually looks like one. */
 const outlookOK = a => Array.isArray(a) && a.length > 0 &&
   a.every(x => x && typeof x === "object" && x.topic && x.headline);
@@ -4587,10 +4771,13 @@ const BOARD_YIELDS = [
   { label:"30-yr mortgage", match:/30[ -]?(yr|year).*mortgage|mortgage.*30/i }
 ];
 const BOARD_PRICES = [
-  { label:"Gold",    match:/^gold|xau/i,             fmt:v => v },
-  { label:"Crude",   match:/crude|wti|oil|^brent/i,  fmt:v => v },
-  { label:"Bitcoin", match:/bitcoin|^btc/i,          fmt:v => v },
-  { label:"Dollar",  match:/dollar index|^dxy|^u\.?s\.? dollar/i, fmt:v => v }
+  { label:"S&P 500", match:/^s&p ?500$|^spx$/i,      icon:"\u{1F4C8}" },
+  { label:"Nasdaq",  match:/^nasdaq/i,                icon:"\u{1F4BB}" },
+  { label:"Dow",     match:/^dow/i,                   icon:"\u{1F3ED}" },
+  { label:"Gold",    match:/^gold|xau/i,             icon:"\u{1F947}" },
+  { label:"Crude",   match:/crude|wti|oil|^brent/i,  icon:"\u{1F6E2}️" },
+  { label:"Bitcoin", match:/bitcoin|^btc/i,          icon:"\u{1FA99}" },
+  { label:"Dollar",  match:/dollar index|^dxy|^u\.?s\.? dollar/i, icon:"\u{1F4B5}" }
 ];
 const rateNum = v => { const m = String(v).replace(/,/g,"").match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
 const pickRow = (rows, spec, used) => rows.find(r => !(used && used.has(r)) && spec.match.test(String(r.label || "").trim()));
@@ -4609,7 +4796,7 @@ function boardHTML(rates, prices){
   const psrc = (prices || []).filter(p => p && p.label);
   BOARD_PRICES.forEach(spec => {
     const p = pickRow(psrc, spec, usedP) || pickRow(src, spec, usedP);
-    if(p){ usedP.add(p); ps.push({ label: spec.label, value: p.value, note: p.note || "", pct: p.pct }); }
+    if(p){ usedP.add(p); ps.push({ label: spec.label, value: p.value, note: p.note || "", pct: p.pct, icon: spec.icon }); }
   });
   if(!ys.length && !ps.length) return "";
 
@@ -4636,7 +4823,7 @@ function boardHTML(rates, prices){
   const priceBlock = ps.length ? `<div class="rb-h">Prices</div>` + ps.map(p => {
     const move = typeof p.pct === "number" ? `<span class="rb-chip ${cls(p.pct)}">${fmtPct(p.pct)}</span>`
                : (p.note ? `<span class="rb-chip flat">${esc(p.note)}</span>` : "");
-    return `<div class="rb-prow"><div class="rb-l">${esc(p.label)}</div><div class="rb-pv">${esc(p.value)}</div><div class="rb-pn">${move}</div></div>`;
+    return `<div class="rb-prow"><div class="rb-l"><span class="rb-ic">${p.icon || ""}</span>${esc(p.label)}</div><div class="rb-pv">${esc(p.value)}</div><div class="rb-pn">${move}</div></div>`;
   }).join("") : "";
   return `<div class="rb">${yieldBlock}${priceBlock}</div>`;
 }
@@ -4663,27 +4850,19 @@ async function renderDesk(){
   const fromBrief = outlookOK(md.outlookBoard) ? md.outlookBoard : (outlookOK(md.outlook) ? md.outlook : null);
   const ol = fromBrief || OUTLOOK_SEED.items;
   const seeded = !fromBrief;
-  const left = `<div class="ol">` + ol.map((x,i) => {
-    const short = asList(x.short || x.shortTerm), long = asList(x.long || x.longTerm);
-    const legacy = !short.length && !long.length && x.explain;
-    const col = (kicker, when, arr) => `<div class="ol-col"><div class="ol-ck">${kicker}<span>${when}</span></div><ol>${
-      arr.map(t => `<li>${esc(t)}</li>`).join("")}</ol></div>`;
-    return `
-    <button type="button" class="ol-row" data-i="${i}" aria-expanded="false" aria-controls="ol-${i}">
-      <span class="ol-dot" style="background:${OUTLOOK_TONE[x.tone] || OUTLOOK_TONE.flat}"></span>
-      <span class="ol-topic">${esc(x.topic)}</span>
-      <span class="ol-stance">${esc(x.stance || "")}</span>
-      <span class="ol-head">${esc(x.headline || "")}</span>
-      <span class="ol-chev">⌄</span>
-    </button>
-    <div class="ol-detail" id="ol-${i}">
-      ${legacy ? `<p class="ol-legacy">${esc(x.explain)}</p>` : `<div class="ol-cols">
-        ${short.length ? col("Short term", "next 6–12 months", short) : ""}
-        ${long.length ? col("Long term", "3–5 years", long) : ""}
-      </div>`}
-      ${x.source ? `<div class="ol-src">${esc(x.source)}</div>` : ""}
-    </div>`;
-  }).join("") + `</div>`;
+  // Eli, Sep 2026 (round 2): "boxes for stocks, bonds, cash etc, just the quick summary, with
+  // a logo -- doesn't need to be straight up and down, can be left/right and up/down from each
+  // other" -- so this is a wrapping grid of icon tiles, and tapping one renders its full take
+  // into a single shared panel underneath (rather than each tile growing in place, which is
+  // what turns a grid back into a list).
+  const left = `<div class="ol-grid">` + ol.map((x,i) => `
+    <button type="button" class="ol-box" data-i="${i}" aria-pressed="false" style="--oc:${OUTLOOK_TONE[x.tone] || OUTLOOK_TONE.flat}">
+      <span class="ol-box-dot"></span>
+      <span class="ol-box-ic">${x.icon || outlookIcon(x.topic)}</span>
+      <span class="ol-box-top">${esc(x.topic)}</span>
+      <span class="ol-box-stance">${esc(x.stance || "")}</span>
+    </button>`).join("") + `</div>
+    <div class="ol-panel" id="olPanel"><div class="ol-panel-empty">Tap a topic above for the full take.</div></div>`;
 
   const rates = (live && live.rates && live.rates.length) ? live.rates
     : (md.rates && md.rates.length ? md.rates : (md.stats || []));
@@ -4698,19 +4877,36 @@ async function renderDesk(){
   if(label && !label.querySelector(".desk-mood") && spx && typeof spx.pct === "number")
     label.insertAdjacentHTML("beforeend", ` <span class="desk-mood ${cls(spx.pct)}">${esc((spx.name||"").replace(/ composite/i,""))} ${fmtPct(spx.pct)}</span>`);
 
-  grid.querySelectorAll(".ol-row").forEach(b => b.addEventListener("click", () => {
-    const box = grid.querySelector("#ol-" + b.dataset.i);
-    const open = box.classList.contains("on");
-    grid.querySelectorAll(".ol-detail.on").forEach(x => x.classList.remove("on"));
-    grid.querySelectorAll(".ol-row.on").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-expanded","false"); });
-    if(!open){ box.classList.add("on"); b.classList.add("on"); b.setAttribute("aria-expanded","true"); }
+  const panel = grid.querySelector("#olPanel");
+  const paintOutlook = x => {
+    const short = asList(x.short || x.shortTerm), long = asList(x.long || x.longTerm);
+    const legacy = !short.length && !long.length && x.explain;
+    const col = (kicker, when, arr) => `<div class="ol-col"><div class="ol-ck">${kicker}<span>${when}</span></div><ol>${
+      arr.map(t => `<li>${esc(t)}</li>`).join("")}</ol></div>`;
+    panel.innerHTML = `<div class="ol-panel-card">
+      <div class="ol-panel-head">
+        <span class="ol-panel-ic" style="--oc:${OUTLOOK_TONE[x.tone] || OUTLOOK_TONE.flat}">${x.icon || outlookIcon(x.topic)}</span>
+        <div><div class="ol-panel-tt">${esc(x.topic)}</div><div class="ol-panel-hd">${esc(x.headline || "")}</div></div>
+      </div>
+      ${legacy ? `<p class="ol-legacy">${esc(x.explain)}</p>` : `<div class="ol-cols">
+        ${short.length ? col("Short term", "next 6–12 months", short) : ""}
+        ${long.length ? col("Long term", "3–5 years", long) : ""}
+      </div>`}
+      ${x.source ? `<div class="ol-src">${esc(x.source)}</div>` : ""}
+    </div>`;
+  };
+  grid.querySelectorAll(".ol-box").forEach(b => b.addEventListener("click", () => {
+    const already = b.classList.contains("on");
+    grid.querySelectorAll(".ol-box.on").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed","false"); });
+    if(already){ panel.innerHTML = `<div class="ol-panel-empty">Tap a topic above for the full take.</div>`; return; }
+    b.classList.add("on"); b.setAttribute("aria-pressed","true");
+    paintOutlook(ol[+b.dataset.i]);
   }));
 
   let foot = card.querySelector(".desk-foot");
   if(!foot){ foot = document.createElement("div"); foot.className = "desk-foot"; card.appendChild(foot); }
   const stamp = live && live.updated ? "Board " + relTimeAgo(live.updated) : (md.dateline || (md.date ? niceDate(md.date) : ""));
-  foot.innerHTML = `<span>${esc(stamp)}${seeded ? " · outlook refreshes with tomorrow's brief" : ""}</span>${latest ? `<a id="deskFull">Full market brief →</a>` : ""}`;
-  foot.querySelector("#deskFull")?.addEventListener("click", () => { S.pendingNewsView = "markets"; switchTab("news"); });
+  foot.innerHTML = `<span>${esc(stamp)}${seeded ? " · outlook refreshes with tomorrow's brief" : ""}</span>`;
 }
 
 function renderCalendarBody(p, d){
@@ -4734,15 +4930,15 @@ function renderCalendarBody(p, d){
      by refreshTodoCards() below, and again on every live snapshot update. ---- */
   h += `<div class="todo-today-row"><div id="todosCardSlot"></div><div id="todayCardSlot">${buildTodayScheduleHTML(todayList, d.date)}</div></div>`;
 
+  /* ---- Two-Week View (matches Google Calendar's month-view detail). Data comes from the
+     today/radar fields published by the daily-calendar-report scheduled task and kept fresh
+     by the calendar-refresh GitHub Actions workflow (runs every 15 min on GitHub's own
+     servers via a service account — see MEMORY.md). Eli, Sep 2026: moved above the Running
+     Outlook -- swapped their order on Home. ---- */
+  h += `<div id="todayTriple"><div class="bento-card cal-card cal-full">${buildMiniCal(todayList, radarList, d.date)}</div></div>`;
+
   /* ---- Running Outlook: where the asset classes stand + how to explain them ---- */
   h += `<div class="bento-card" id="deskCard"><div class="bc-label">Running Outlook</div><div class="desk-grid"><div class="spinner" style="margin:18px auto"></div></div></div>`;
-
-  /* ---- Today / Two-Week View, side by side (Two-Week View now expanded to
-     match Google Calendar's month-view detail). Data comes from the
-     today/radar fields published by the daily-calendar-report scheduled task
-     and kept fresh by the calendar-refresh GitHub Actions workflow (runs every
-     15 min on GitHub's own servers via a service account — see MEMORY.md). ---- */
-  h += `<div id="todayTriple"><div class="bento-card cal-card cal-full">${buildMiniCal(todayList, radarList, d.date)}</div></div>`;
 
   /* ---- weather hero (live; filled in async). Two stacked sky layers crossfade instead of
      snapping. It is rendered here and then moved into the snapshot row's second column. ---- */
@@ -5171,7 +5367,7 @@ function renderFriendsBody(){
    and are decrypted at the site gate. */
 let HOLDINGS = null;
 
-const P = { pos:[], live:{}, perf:"day", acct:"all", sortKey:"marketValue", sortDir:-1, search:"", filter:null, fetched:false, fetching:false, _fetchPromise:null, stockHist:{}, stockLoading:{},
+const P = { pos:[], live:{}, acct:"all", sortKey:"marketValue", sortDir:-1, search:"", filter:null, quick:null, fetched:false, fetching:false, _fetchPromise:null, stockHist:{}, stockLoading:{},
   liveAt:0, liveSrc:null,   // when the numbers in P.live are from, and where: "live" (proxy) | "server" (data/quotes.json.enc) | "cache" (localStorage)
   paintHooks:[] };          // Home-tab widgets register a repaint here instead of polling on a timer
 
@@ -5405,6 +5601,71 @@ function pGroups(list){
   return Object.values(m).sort((a,b) => b.value - a.value);
 }
 
+/* Sector map for the Allocation donut -- Eli: add tickers here as your
+   holdings change. Unmapped tickers fall under "Other". */
+const TICKER_SECTOR = {
+  AAPL:"Technology", MSFT:"Technology", GOOGL:"Technology", GOOG:"Technology", NVDA:"Technology", AVGO:"Technology", CRM:"Technology", ORCL:"Technology",
+  TSLA:"Automotive", RIVN:"Automotive", F:"Automotive", GM:"Automotive",
+  NFLX:"Communication Services", SPOT:"Communication Services", META:"Communication Services", DIS:"Communication Services", CMCSA:"Communication Services",
+  AMZN:"Consumer Discretionary", NKE:"Consumer Discretionary", ABNB:"Consumer Discretionary", SBUX:"Consumer Discretionary", HD:"Consumer Discretionary", TGT:"Consumer Discretionary", MCD:"Consumer Discretionary",
+  PYPL:"Financials", V:"Financials", MA:"Financials", JPM:"Financials", BAC:"Financials", SQ:"Financials", GS:"Financials",
+  BTC:"Crypto", ETH:"Crypto", SOL:"Crypto", DOGE:"Crypto",
+  JNJ:"Healthcare", UNH:"Healthcare", PFE:"Healthcare", LLY:"Healthcare",
+  XOM:"Energy", CVX:"Energy"
+};
+function tickerSector(ticker){ return TICKER_SECTOR[ticker] || "Other"; }
+const SECTOR_COLORS = {
+  "Technology":"#0E6CD8", "Consumer Discretionary":"#8B5CF6", "Communication Services":"#0EA5A0",
+  "Financials":"#12855C", "Automotive":"#E37B1C", "Crypto":"#8A6D2F", "Healthcare":"#DB2777",
+  "Energy":"#B45309", "Other":"#94A3B8"
+};
+function gcolor(key){ return SECTOR_COLORS[key] || pcolor(key); }
+function pGroupsBySector(list){
+  const m = {};
+  list.forEach(p => { if(p.type === "cash") return; const k = tickerSector(p.ticker);
+    if(!m[k]) m[k] = {ticker:k, name:k, value:0, gain:0, hasGain:false};
+    m[k].value += p.marketValue;
+    if(p.gainDollar != null){ m[k].gain += p.gainDollar; m[k].hasGain = true; } });
+  return Object.values(m).sort((a,b) => b.value - a.value);
+}
+
+/* Real company logos, by ticker. Tries a ticker-keyed logo CDN first, then
+   (for the tickers listed below) a domain-keyed fallback through Clearbit's
+   logo API. If both fail -- CDN down, ticker not recognized -- the <img>
+   hides itself via logoFallback() and the colored monogram tile underneath
+   (already rendered) shows through, so a broken logo never breaks the UI. */
+const TICKER_DOMAIN = {
+  AAPL:"apple.com", MSFT:"microsoft.com", GOOGL:"abc.xyz", GOOG:"abc.xyz", NVDA:"nvidia.com", AVGO:"broadcom.com",
+  TSLA:"tesla.com", NFLX:"netflix.com", SPOT:"spotify.com", META:"meta.com", DIS:"disney.com", CMCSA:"comcast.com",
+  AMZN:"amazon.com", NKE:"nike.com", ABNB:"airbnb.com", SBUX:"starbucks.com", HD:"homedepot.com", TGT:"target.com", MCD:"mcdonalds.com",
+  PYPL:"paypal.com", V:"visa.com", MA:"mastercard.com", JPM:"jpmorganchase.com", BAC:"bankofamerica.com", SQ:"squareup.com", GS:"goldmansachs.com",
+  JNJ:"jnj.com", UNH:"unitedhealthgroup.com", PFE:"pfizer.com", LLY:"lilly.com", XOM:"exxonmobil.com", CVX:"chevron.com"
+};
+function logoFallback(img){
+  const next = img.dataset.fallback;
+  if(next){ img.dataset.fallback = ""; img.src = next; }
+  else{ img.style.display = "none"; }
+}
+function logoImg(ticker){
+  if(!ticker) return "";
+  const domain = TICKER_DOMAIN[ticker];
+  const primary = `https://assets.parqet.com/logos/symbol/${encodeURIComponent(ticker)}?format=png`;
+  const fallback = domain ? `https://logo.clearbit.com/${domain}?size=128` : "";
+  return `<img class="logo-img" src="${primary}" data-fallback="${fallback}" alt="" loading="lazy" onerror="logoFallback(this)">`;
+}
+
+/* Portfolio calendar -- earnings dates, ex-dividend dates, and any other
+   date worth tracking against your holdings. Hand-maintained (no free,
+   reliable earnings-calendar API is wired up yet) -- add, edit or remove
+   rows as you learn new dates. `account` is optional, just for chip color. */
+const PORTFOLIO_EVENTS = [
+  { date:"2026-10-17", ticker:"NFLX", label:"Earnings, after close" },
+  { date:"2026-10-22", ticker:"TSLA", label:"Earnings, after close" },
+  { date:"2026-10-24", ticker:"AMZN", label:"Earnings, before open" },
+  { date:"2026-10-30", ticker:"AAPL", label:"Earnings, after close" },
+  { date:"2026-11-03", ticker:"PYPL", label:"Ex-dividend date" }
+];
+
 function renderPortfolio(){
   pCompute();
   const t = pTotals(pView());
@@ -5418,74 +5679,101 @@ function renderPortfolio(){
   const panel = $("#panel-portfolio");
   let h = "";
 
-  h += `<button class="pbtn game-back" id="pBackToday" style="margin-bottom:16px">← Back to Today</button>`;
+  h += `<button class="pbtn game-back" id="pBackToday" style="margin-bottom:14px">← Back to Today</button>`;
 
-  /* toolbar: Day vs All-Time performance view */
   const statusTxt = pStatusText();
   const ledCls = pLedClass();
-  h += `<div class="ptoolbar">
-    <div class="seg"><button data-p="day" class="${P.perf==="day"?"on":""}">Day</button><button data-p="all" class="${P.perf==="all"?"on":""}">All-Time</button></div>
-    <button class="pbtn" id="pRefresh">⟳ Refresh</button>
-    <span class="pstatus"><span class="led ${ledCls}"></span>${esc(statusTxt)}</span>
-  </div>`;
+  const groups = pGroupsBySector(pView());
 
-  /* account cards */
-  const day = P.perf === "day";
-  h += `<div class="kicker">Accounts</div><div class="grid cols-4">`;
-  [{id:"all",label:"All Accounts"}, ...HOLDINGS.accounts].forEach(a => {
-    const list = a.id === "all" ? P.pos : P.pos.filter(p => p.account === a.id);
-    const lt = pTotals(list);
-    const sub = day
-      ? `<span class="${pcls(lt.day)}">${usdS(lt.day)} (${pctS(lt.dayPct)}) today</span>`
-      : (lt.cost > 0
-          ? `<span class="${pcls(lt.gain)}">${usdS(lt.gain)} (${pctS(lt.gainPct)})</span>`
-          : `<span class="neutral">${list.length} holding${list.length===1?"":"s"}</span>`);
-    h += `<div class="card acct-card${P.acct===a.id?" on":""}" data-acct="${a.id}">
-      <div class="lbl">${esc(a.label)}</div><div class="big" style="font-size:21px">${usd(lt.value,0)}</div><div class="sub">${sub}</div></div>`;
-  });
-  h += `</div>`;
+  /* ---------------------------------------------------------------
+     Bento grid. Everything below lives in one 2-column mosaic instead
+     of the old full-width stack: control bar across the top, then
+     Positions beside Allocation+Calendar, AI Insight beside the value
+     history, and the full Holdings table across the bottom.
+     --------------------------------------------------------------- */
+  h += `<div class="pbento">`;
 
-  /* portfolio value history */
-  h += `<div class="kicker">Portfolio Value · History</div><div class="chart-card" id="histCard">
-    <div class="ptoolbar" style="margin-bottom:10px">
-      <div class="seg" id="histSeg">${["Today","1W","1M","3M","6M","YTD","1Y","5Y"].map(r => `<button data-r="${r}" class="${(P.histRange||"1M")===r?"on":""}">${r}</button>`).join("")}</div>
-      <span class="pstatus" id="histHead"></span>
+  /* control bar: account toggle + perf toggle + refresh + live status */
+  h += `<div class="pb-bar">
+    <div class="acct-toggle">` + [{id:"all",label:"All accounts"}, ...HOLDINGS.accounts].map(a => {
+      const list = a.id === "all" ? P.pos : P.pos.filter(p => p.account === a.id);
+      const lt = pTotals(list);
+      return `<button class="acct-card${P.acct===a.id?" on":""}" data-acct="${a.id}">${esc(a.label)} <b>${usd(lt.value,0)}</b></button>`;
+    }).join("") + `</div>
+    <div class="pb-bar-r">
+      <button class="pbtn" id="pRefresh">⟳ Refresh</button>
+      <span class="pstatus"><span class="led ${ledCls}"></span>${esc(statusTxt)}</span>
     </div>
-    <div id="histBody" style="position:relative"></div>
-    <div class="chart-cap">Computed in your browser from today's share quantities held constant across the window (Yahoo daily closes) — trades or contributions made during the period aren't reflected. Positions without daily price data are held at their snapshot price.</div>
   </div>`;
 
-  /* your holdings in the news */
-  h += `<div class="kicker">Your Holdings in the News</div><div id="hnews"><div class="spinner" style="margin:24px auto"></div></div>`;
+  /* positions -- one card per holding */
+  h += `<section class="pcard pb-pos">
+    <header class="pc-head">
+      <div><h4>Positions</h4><p>Today's move, size &amp; 30-day trend</p></div>
+      <span class="pc-note">Best → worst today</span>
+    </header>
+    <div class="pc-body pb-pos-body"><div class="ptiles" id="pTiles"></div></div>
+    <p class="pc-cap">One card per holding, best to worst by today's move. The big number is today; underneath it is market value, this position's share of the current view and its all-time gain. The line is the last 30 trading days, the bar across the bottom is position size. Click a card for the full detail view.</p>
+  </section>`;
 
-  /* positions bars */
-  h += `<div class="kicker">Positions · Size &amp; Performance</div><div class="chart-card"><div class="hchart" id="pBars"></div>
-    <div class="chart-cap">${day
-      ? "Sorted best to worst by today's move — gainers extend right in green, decliners left in red, mirroring the Markets sector chart. The grey % beside each ticker is its share of the current view; cash sits at the midline."
-      : "Sorted best to worst by total gain/loss since purchase — gains extend right in green, losses left in red. The grey % beside each ticker is its share of the current view; cash sits at the midline, Bitcoin in gold (no cost basis on record)."}</div></div>`;
+  /* side stack: allocation donut over the calendar */
+  const MON3 = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+  const calToday = new Date(); calToday.setHours(0,0,0,0);
+  const calUpcoming = PORTFOLIO_EVENTS.map(e => ({...e, d:new Date(e.date+"T00:00:00")}))
+    .filter(e => e.d >= calToday).sort((a,b) => a.d-b.d).slice(0,4);
 
-  /* allocation donut */
-  const groups = pGroups(pView());
-  h += `<div class="kicker">Allocation</div><div class="chart-card"><div class="donut-flex">
-    <div class="donut-hold"><svg width="250" height="250" viewBox="0 0 250 250" id="pDonut"></svg>
-      <div class="donut-center"><div class="dc-l" id="dcL">Total</div><div class="dc-v" id="dcV">${usd(t.value,0)}</div><div class="dc-s" id="dcS">${esc(acctLabel)}</div></div></div>
-    <div><div class="plegend" id="pLegend"></div>
-      <div class="chart-cap" style="margin-top:18px">Slice = share of the current view. Hover for detail; click a slice or chip to filter the holdings table.</div></div>
-  </div></div>`;
+  h += `<div class="pb-side">
+    <section class="pcard pb-alloc">
+      <header class="pc-head"><div><h4>Allocation</h4><p>By sector</p></div></header>
+      <div class="donut-flex donut-mini">
+        <div class="donut-hold"><svg width="132" height="132" viewBox="0 0 250 250" id="pDonut"></svg>
+          <div class="donut-center"><div class="dc-l" id="dcL">Total</div><div class="dc-v" id="dcV">${usd(t.value,0)}</div><div class="dc-s" id="dcS">${esc(acctLabel)}</div></div></div>
+        <div class="plegend" id="pLegend"></div>
+      </div>
+      <p class="pc-cap">Grouped by sector — click a slice to filter the table.</p>
+    </section>
+    <section class="pcard pb-hist">
+      <header class="pc-head"><div><h4>Portfolio Value</h4><p>History</p></div></header>
+      <div class="seg pb-ranges" id="histSeg">${["Today","1W","1M","3M","6M","YTD","1Y","5Y"].map(r => `<button data-r="${r}" class="${(P.histRange||"1M")===r?"on":""}">${r}</button>`).join("")}</div>
+      <div class="pb-histhead" id="histHead"></div>
+      <div id="histBody" style="position:relative"></div>
+      <p class="pc-cap">Computed in your browser from today's share quantities held constant across the window (Yahoo daily closes) — trades or contributions made during the period aren't reflected. Positions without daily price data are held at their snapshot price.</p>
+    </section>
+  </div>`;
+
+  /* AI insight -- renderInsightCard() fills this card in; nothing is pre-generated */
+  h += `<section class="pcard pb-ai" id="hnews"></section>`;
+
+  /* earnings & events calendar (swapped with Portfolio Value, Sep 2026) */
+  h += `<section class="pcard pb-cal">
+    <header class="pc-head"><div><h4>Calendar</h4><p>Earnings &amp; events</p></div></header>
+    <div class="pb-cal-list">`
+      + (calUpcoming.length ? calUpcoming.map(e => `<div class="pb-cal-item${e.account==="crypto"?" crypto":""}">
+          <div class="cal-date"><span>${e.d.getDate()}</span><b>${MON3[e.d.getMonth()]}</b></div>
+          <div class="cal-label"><b>${esc(e.ticker)}</b><span>${esc(e.label)}</span></div></div>`).join("")
+        : `<p class="pb-empty">No upcoming events on record.</p>`)
+    + `</div>
+  </section>`;
 
   /* holdings table */
-  h += `<div class="kicker">Holdings</div>
-    <div class="ptoolbar"><span class="ftag${P.filter?" show":""}" id="pFtag">Filtered: ${esc(P.filter||"")} ✕</span>
-    <div class="psearch"><span class="si">⌕</span><input id="pSearch" placeholder="Search ticker or company…" value="${esc(P.search)}"></div></div>
+  h += `<section class="pcard pb-hold">
+    <header class="pc-head">
+      <div><h4>Holdings</h4><p>All positions across accounts</p></div>
+      <div class="pb-hold-tools">
+        <div class="seg" id="pQuickSeg"><button data-q="">All</button><button data-q="gain">Gainers</button><button data-q="loss">Losers</button></div>
+        <span class="ftag${P.filter?" show":""}" id="pFtag">Filtered: ${esc(P.filter||"")} ✕</span>
+        <div class="psearch"><span class="si">⌕</span><input id="pSearch" placeholder="Search ticker or company…" value="${esc(P.search)}"></div>
+      </div>
+    </header>
     <div class="ptable-wrap"><table class="ptable"><thead><tr id="pHead"></tr></thead><tbody id="pBody"></tbody></table></div>
-    <p class="sources">Holdings driven by exact share quantities from the Fidelity export (${HOLDINGS.meta.snapshotLabel}). Values = shares × price. Educational use only — not investment advice.</p>`;
+  </section>`;
+
+  h += `</div>`;
+  h += `<p class="sources">Holdings driven by exact share quantities from the Fidelity export (${HOLDINGS.meta.snapshotLabel}). Values = shares × price. Educational use only — not investment advice.</p>`;
 
   panel.innerHTML = h;
 
   /* wire toolbar */
-  panel.querySelectorAll(".ptoolbar .seg button[data-p]").forEach(b => b.addEventListener("click", () => {
-    P.perf = b.dataset.p; renderPortfolio();
-  }));
   panel.querySelectorAll("#histSeg button").forEach(b => b.addEventListener("click", () => {
     P.histRange = b.dataset.r;
     panel.querySelectorAll("#histSeg button").forEach(x => x.classList.toggle("on", x === b));
@@ -5501,14 +5789,22 @@ function renderPortfolio(){
   $("#pRefresh").addEventListener("click", () => pFetchLive());
   panel.querySelectorAll(".acct-card").forEach(c => c.addEventListener("click", () => { P.acct = c.dataset.acct; P.filter = null; renderPortfolio(); }));
   $("#pFtag").addEventListener("click", () => { P.filter = null; renderPortfolio(); });
+  panel.querySelectorAll("#pQuickSeg button").forEach(b => {
+    b.classList.toggle("on", (b.dataset.q || null) === P.quick);
+    b.addEventListener("click", () => {
+      P.quick = b.dataset.q || null;
+      panel.querySelectorAll("#pQuickSeg button").forEach(x => x.classList.toggle("on", x === b));
+      pTable();
+    });
+  });
   const si = $("#pSearch");
   si.addEventListener("input", e => { P.search = e.target.value; pTable(); });
 
   drawDonut(groups, t, acctLabel);
-  drawPBars(t);
+  drawPTiles(t);
   pHead(); pTable();
   renderHistory();
-  renderHoldingsNews();
+  renderInsightCard();
 
   pAutoFetch();
 }
@@ -5624,7 +5920,7 @@ async function loadHistory(){
   if(cached && syms.every(x => cached[x])){
     P.histData = cached; P.histStamp = Date.now();
     P.histLoading = false; P.histReady = true;
-    if(S.tab === "portfolio") renderHistory();
+    if(S.tab === "portfolio"){ renderHistory(); pRepaintTiles(); }
     return;
   }
   P.histData = await pSparkHist(syms);
@@ -5645,7 +5941,7 @@ async function loadHistory(){
   P.histStamp = Date.now();
   if(Object.keys(P.histData).length) pHistCacheSave(P.histData);
   P.histLoading = false; P.histReady = true;
-  if(S.tab === "portfolio") renderHistory();
+  if(S.tab === "portfolio"){ renderHistory(); pRepaintTiles(); }
 }
 
 /* ---------- intraday (today's session, for the Today snapshot chart) ---------- */
@@ -5690,13 +5986,42 @@ function intradaySeries(positions){
 }
 /* draws the intraday value line on a fixed open→close axis; the line only reaches "now",
    leaving the rest of the session's width empty to fill as the day goes on. */
+// Catmull-Rom -> cubic Bezier: turns the raw tick-by-tick polyline into a gentle flowing
+// curve. Eli, Sep 2026 (round 3): "the chart still looks bad" -- straight-line segments
+// through every 5-minute tick is what read as jagged/spiky; every finance app smooths this.
+function smoothPath(pts){
+  if(pts.length < 3) return pts.map((p,i) => `${i?"L":"M"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)} `;
+  for(let i=0;i<pts.length-1;i++){
+    const p0 = pts[i-1] || pts[i], p1 = pts[i], p2 = pts[i+1], p3 = pts[i+2] || p2;
+    const c1x = p1.x + (p2.x - p0.x)/6, c1y = p1.y + (p2.y - p0.y)/6;
+    const c2x = p2.x - (p3.x - p1.x)/6, c2y = p2.y - (p3.y - p1.y)/6;
+    d += `C ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} `;
+  }
+  return d;
+}
+// Light centered moving average purely for the drawn curve -- the headline $ and % above
+// the chart, and the high/low axis labels, always come from the real unsmoothed ticks.
+function smoothVals(vals, win){
+  const h = Math.floor(win/2), out = [];
+  for(let i=0;i<vals.length;i++){
+    let s=0, n=0;
+    for(let j=Math.max(0,i-h); j<=Math.min(vals.length-1,i+h); j++){ s+=vals[j]; n++; }
+    out.push(s/n);
+  }
+  return out;
+}
 function buildIntradayChart(ser, dayChange, axisNote){
   const {pts, start, end} = ser;
   if(!pts || pts.length < 2) return "";
-  const W=380, H=62, PT=6, PB=6, PR=5;
+  const W=380, H=104, PT=20, PB=20, PR=4, PL=4;
   const span = (end - start) || 1;
-  const fx = ts => Math.max(0, Math.min(1, (ts - start)/span)) * (W - PR);
-  const vals = pts.map(p=>p.v); let mn=Math.min(...vals), mx=Math.max(...vals); if(mn===mx){ mn-=1; mx+=1; }
+  const fx = ts => PL + Math.max(0, Math.min(1, (ts - start)/span)) * (W - PR - PL);
+  const rawVals = pts.map(p=>p.v);
+  const smoothedVals = smoothVals(rawVals, 5);
+  let mn=Math.min(...smoothedVals), mx=Math.max(...smoothedVals); if(mn===mx){ mn-=1; mx+=1; }
+  const pad = (mx-mn) * 0.14;   // headroom so the curve's peak/trough never sits under the axis label
+  mn -= pad; mx += pad;
   const fy = v => PT + (H-PT-PB) - ((v-mn)/(mx-mn))*(H-PT-PB);
   const last = pts[pts.length-1].v;
   // Color follows today's actual total $ change (the same number shown above the
@@ -5704,17 +6029,29 @@ function buildIntradayChart(ser, dayChange, axisNote){
   // portfolio dipped off a higher open but is still up vs. yesterday's close), and
   // the headline number is what should decide red vs. green here.
   const col = (dayChange != null ? dayChange >= 0 : last >= pts[0].v) ? "var(--up)" : "var(--down)";
-  let line = "", area = `M ${fx(pts[0].ts).toFixed(1)} ${(H-PB).toFixed(1)}`;
-  pts.forEach((p,i) => { const X=fx(p.ts).toFixed(1), Y=fy(p.v).toFixed(1); line += `${i?"L":"M"} ${X} ${Y} `; area += ` L ${X} ${Y}`; });
-  area += ` L ${fx(pts[pts.length-1].ts).toFixed(1)} ${(H-PB).toFixed(1)} Z`;
-  const lx = fx(pts[pts.length-1].ts), ly = fy(last);
+  const xy = pts.map((p,i) => ({x: fx(p.ts), y: fy(smoothedVals[i])}));
+  const linePath = smoothPath(xy);
+  const areaPath = `${linePath} L ${xy[xy.length-1].x.toFixed(1)} ${(H-PB).toFixed(1)} L ${xy[0].x.toFixed(1)} ${(H-PB).toFixed(1)} Z`;
+  const openY = fy(smoothedVals[0]);
+  const endPt = xy[xy.length-1];
   const fmt = ts => new Date(ts*1000).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit"});
-  return `<svg viewBox="0 0 ${W} ${H}" class="ps-spark" preserveAspectRatio="none">
-    <defs><linearGradient id="psGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${col}" stop-opacity=".2"/><stop offset="100%" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
-    <path d="${area}" fill="url(#psGrad)"/>
-    <path d="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3" fill="${col}"/>
-  </svg>
+  // "it'd be nice to see the y-axis numbers kinda like you have on the x-axis" -- the REAL
+  // (unsmoothed) high/low, as plain HTML overlays (not inside the SVG) so they never get
+  // warped by preserveAspectRatio="none", which is what stretches the line to fill the box.
+  const fmtUsd = v => "$" + Math.round(v).toLocaleString("en-US");
+  const realMn = Math.min(...rawVals), realMx = Math.max(...rawVals);
+  return `<div class="ps-spark-wrap">
+    <svg viewBox="0 0 ${W} ${H}" class="ps-spark" preserveAspectRatio="none">
+      <defs><linearGradient id="psGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${col}" stop-opacity=".16"/><stop offset="100%" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+      <line x1="${PL}" y1="${openY.toFixed(1)}" x2="${(W-PR).toFixed(1)}" y2="${openY.toFixed(1)}" class="ps-refline"/>
+      <path d="${areaPath}" fill="url(#psGrad)"/>
+      <path d="${linePath}" fill="none" stroke="${col}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${endPt.x.toFixed(1)}" cy="${endPt.y.toFixed(1)}" r="5" fill="var(--card)"/>
+      <circle cx="${endPt.x.toFixed(1)}" cy="${endPt.y.toFixed(1)}" r="3" fill="${col}"/>
+    </svg>
+    <span class="ps-yaxis ps-yaxis-top">${esc(fmtUsd(realMx))}</span>
+    <span class="ps-yaxis ps-yaxis-bot">${esc(fmtUsd(realMn))}</span>
+  </div>
   <div class="ps-axis"><span>Open</span><span>${esc(axisNote || fmt(start + span/2))}</span><span>Close</span></div>`;
 }
 /* Memoized: this used to be recomputed from scratch -- ~15k toLocaleDateString() calls, each
@@ -5779,7 +6116,7 @@ function renderHistory(){
   const dPct = first > 0 ? delta/first*100 : 0;
   $("#histHead").innerHTML = `<span class="hist-delta ${pcls(delta)}">${usdS(delta)} (${pctS(dPct)})</span>&nbsp; ${esc(shortDate(pts[0].d))} → ${esc(shortDate(pts[pts.length-1].d))}`;
 
-  const W = 800, H = 250, PL = 62, PR = 14, PT = 12, PB = 30;
+  const W = Math.max(320, Math.round(body.clientWidth || 800)), H = 200, PL = 70, PR = 12, PT = 10, PB = 26;
   const vals = pts.map(p => p.v);
   let min = Math.min(...vals), max = Math.max(...vals);
   const pad = (max-min)*0.06 || max*0.005; min -= pad; max += pad;
@@ -5836,7 +6173,7 @@ function renderHistoryIntraday(body){
   const { pts, start, end } = ser;
   if(head) head.innerHTML = `<span class="hist-delta ${pcls(t.day)}">${usdS(t.day)} (${pctS(t.dayPct)})</span>&nbsp; ${intraIsToday() ? "Today's session" : "Last session (market closed)"}`;
 
-  const W = 800, H = 250, PL = 62, PR = 14, PT = 12, PB = 30;
+  const W = Math.max(320, Math.round(body.clientWidth || 800)), H = 200, PL = 70, PR = 12, PT = 10, PB = 26;
   const span = (end - start) || 1;
   const X = ts => PL + (W-PL-PR) * Math.max(0, Math.min(1, (ts-start)/span));
   const vals = pts.map(p => p.v);
@@ -6046,23 +6383,153 @@ function drawSmChart(body, pts, opts){
   $("#smHit").addEventListener("mouseleave", () => { tip.style.display = "none"; hair.style.display = "none"; dot.style.display = "none"; });
 }
 
-/* ---------- your holdings in the news ---------- */
-async function renderHoldingsNews(){
-  const el = $("#hnews"); if(!el) return;
-  try{
-    const latest = (S.manifest?.market || [])[0];
-    if(!latest){ el.innerHTML = `<p style="color:var(--muted);font-size:14px;padding:4px 2px">Appears here once the next market brief publishes.</p>`; return; }
-    const d = await fetchDay("market", latest);
-    const items = d.holdingsNews || [];
-    if(!items.length){
-      el.innerHTML = `<p style="color:var(--muted);font-size:14px;padding:4px 2px">No notable news on your holdings in the latest brief (${esc(shortDate(latest))}).</p>`;
-      return;
-    }
-    el.innerHTML = items.map(i => `<div class="hn-row"><div class="hn-tk">${esc(i.ticker)}</div><div><b>${esc(i.lead)}</b> ${esc(i.body)}</div></div>`).join("")
-      + `<p class="chart-cap" style="border:none;padding-top:10px">From the ${esc(shortDate(latest))} Daily Market Brief.</p>`;
-  }catch(e){
-    el.innerHTML = `<p style="color:var(--muted);font-size:14px;padding:4px 2px">Couldn't load the latest brief.</p>`;
+/* ---------------------------------------------------------------------------
+   AI Insight, on demand. Nothing is pre-generated any more: pick any holding
+   and the read is written on the spot, in your browser, out of the numbers the
+   page already has -- live quote, five years of daily closes, your own cost
+   basis and weights, plus anything the published briefs said about that ticker.
+   --------------------------------------------------------------------------- */
+function insSeries(sym){
+  const h = P.histData && P.histData[sym];
+  const c = h && h.c ? h.c.filter(v => v != null) : [];
+  if(c.length < 30) return null;
+  const last = c[c.length-1];
+  const ma = n => c.length >= n ? c.slice(-n).reduce((a,b) => a+b, 0)/n : null;
+  const ret = n => c.length > n ? (last/c[c.length-1-n] - 1)*100 : null;
+  const yr = c.slice(-252);
+  const hi = Math.max(...yr), lo = Math.min(...yr);
+  const r = [];
+  for(let i=1; i<yr.length; i++) if(yr[i-1] > 0) r.push(yr[i]/yr[i-1] - 1);
+  const mean = r.length ? r.reduce((a,b) => a+b, 0)/r.length : 0;
+  const sd = r.length ? Math.sqrt(r.reduce((a,b) => a + (b-mean)*(b-mean), 0)/r.length) : 0;
+  return { last, ma50: ma(50), ma200: ma(200), r21: ret(21), r63: ret(63), r252: ret(252),
+           hi, lo, rangePos: hi > lo ? (last-lo)/(hi-lo)*100 : 50, dayVol: sd*100, days: c.length };
+}
+/* Anything the last few published market briefs said about this ticker. */
+async function insBriefNotes(ticker){
+  const dates = (S.manifest?.market || []).slice(0, 4);
+  const out = [];
+  for(const d of dates){
+    try{
+      const day = await fetchDay("market", d);
+      (day.holdingsNews || []).forEach(n => { if(n.ticker === ticker) out.push({date: d, lead: n.lead, body: n.body}); });
+      if(out.length >= 2) break;
+    }catch(e){}
   }
+  return out.slice(0, 2);
+}
+function insBuild(p, st, spy){
+  const rows = [], tone = { up:"var(--up)", down:"var(--down)", flat:"var(--muted)", note:"var(--gold)" };
+  const T = (t, txt) => rows.push({ c: tone[t] || tone.flat, txt });
+  const dirWord = p.dayPct >= 0 ? "up" : "down";
+
+  T(p.dayPct >= 0 ? "up" : "down",
+    `<b>Today.</b> ${esc(p.ticker)} is at ${usd(p.price)}, ${dirWord} ${Math.abs(p.dayPct).toFixed(2)}% on the session — ${usdS(p.dayDollar)} across the ${p.shares.toLocaleString("en-US",{maximumFractionDigits:4})} share${p.shares===1?"":"s"} you hold.`);
+
+  const posBits = [`Worth ${usd(p.marketValue,0)}`];
+  if(p.hasCost) posBits.push(`against a ${usd(p.costBasis,0)} cost basis — ${usdS(p.gainDollar)}, or ${pctS(p.gainPct)}, since you bought`);
+  T(p.hasCost ? (p.gainDollar >= 0 ? "up" : "down") : "flat",
+    `<b>Your position.</b> ${posBits.join(" ")}.` + (p.weight != null ? ` That is ${p.weight.toFixed(1)}% of the current view.` : ""));
+
+  if(st){
+    const above50 = st.ma50 != null && st.last >= st.ma50, above200 = st.ma200 != null && st.last >= st.ma200;
+    let trend;
+    if(above50 && above200) trend = "above both its 50- and 200-day averages — an uptrend that is intact on both the short and long clock";
+    else if(!above50 && !above200) trend = "below both its 50- and 200-day averages — the trend is broken on both clocks";
+    else if(above50) trend = "back above its 50-day average but still under the 200-day — a bounce inside a longer downtrend";
+    else trend = "under its 50-day average but still above the 200-day — a pullback inside a longer uptrend";
+    T(above50 && above200 ? "up" : (!above50 && !above200 ? "down" : "flat"),
+      `<b>Trend.</b> ${usd(st.last)} is ${trend}.` +
+      (st.r21 != null ? ` One month ${pctS(st.r21)}` : "") +
+      (st.r63 != null ? `, three months ${pctS(st.r63)}` : "") +
+      (st.r252 != null ? `, twelve months ${pctS(st.r252)}` : "") + ".");
+
+    T(st.rangePos >= 85 ? "note" : (st.rangePos <= 15 ? "down" : "flat"),
+      `<b>52-week range.</b> ${usd(st.lo)} to ${usd(st.hi)}; today sits ${st.rangePos.toFixed(0)}% of the way up that range, ` +
+      `${((st.hi/st.last - 1)*100).toFixed(1)}% below the high and ${((st.last/st.lo - 1)*100).toFixed(1)}% above the low.`);
+
+    if(spy != null && st.r63 != null){
+      const gap = st.r63 - spy;
+      T(gap >= 0 ? "up" : "down",
+        `<b>Versus the market.</b> Over three months it has ${gap >= 0 ? "beaten" : "trailed"} the S&P 500 by ${Math.abs(gap).toFixed(1)} points (${pctS(st.r63)} against ${pctS(spy)}).`);
+    }
+    if(st.dayVol){
+      const dollar = p.marketValue * st.dayVol/100;
+      T(st.dayVol >= 2.5 ? "note" : "flat",
+        `<b>How much it moves.</b> A typical day for ${esc(p.ticker)} over the past year is ±${st.dayVol.toFixed(2)}% — about ${usd(dollar,0)} on a position this size. Today's move is ${(Math.abs(p.dayPct)/(st.dayVol||1)).toFixed(1)}× that.`);
+    }
+  } else {
+    T("flat", `<b>Trend.</b> Daily price history for ${esc(p.ticker)} isn't available from the quote feed, so the moving-average and range read is skipped for this one.`);
+  }
+
+  const sector = tickerSector(p.ticker);
+  if(sector !== "Other") T("flat", `<b>Sector.</b> Sits in your ${esc(sector)} sleeve on the allocation donut.`);
+
+  const ev = PORTFOLIO_EVENTS.filter(e => e.ticker === p.ticker && new Date(e.date + "T00:00:00") >= new Date(new Date().setHours(0,0,0,0)))
+    .sort((a,b) => a.date.localeCompare(b.date)).slice(0,2);
+  ev.forEach(e => T("note", `<b>On the calendar.</b> ${esc(shortDate(e.date))} — ${esc(e.label)}.`));
+
+  let verdict;
+  if(st){
+    const strong = (st.ma50 != null && st.last >= st.ma50) && (st.ma200 != null && st.last >= st.ma200);
+    const weak = (st.ma50 != null && st.last < st.ma50) && (st.ma200 != null && st.last < st.ma200);
+    verdict = strong ? `Trend intact, ${st.rangePos.toFixed(0)}% up its 52-week range, ${pctS(p.dayPct)} today.`
+            : weak   ? `Trend broken on both clocks, ${st.rangePos.toFixed(0)}% up its 52-week range, ${pctS(p.dayPct)} today.`
+                     : `Mixed trend — one moving average holding, one not, ${pctS(p.dayPct)} today.`;
+  } else {
+    verdict = `${pctS(p.dayPct)} today, ${usd(p.marketValue,0)} on the book.`;
+  }
+  return { rows, verdict };
+}
+function renderInsightCard(){
+  const el = $("#hnews"); if(!el) return;
+  const list = pViewMerged().filter(p => p.type !== "cash");
+  const chips = list.map(p => `<button class="ins-chip${P.insTicker===p.ticker?" on":""}" data-ins="${esc(p.ticker)}">
+      <span class="mk" style="background:${pcolor(p.ticker)}">${esc(String(p.ticker).slice(0,3))}${logoImg(p.ticker)}</span>${esc(p.ticker)}</button>`).join("");
+  el.innerHTML = `<div class="ai-head">
+      <span class="ai-head-l"><svg width="15" height="15" viewBox="0 0 24 24" fill="var(--gold)"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6L12 2z"/></svg>AI Insight</span>
+      <span class="ai-head-r">On demand · nothing pre-written</span>
+    </div>
+    <div class="ins-pick" id="insPick">${chips || `<span class="ins-empty">No holdings in this view.</span>`}</div>
+    <div id="insBody"><p class="ins-empty">Pick any holding above and a read is written on the spot — today's move against your cost basis, where the price sits versus its moving averages and 52-week range, how it compares to the S&amp;P, how much it usually moves, and anything your published briefs said about it.</p></div>`;
+  el.querySelectorAll("[data-ins]").forEach(b => b.addEventListener("click", () => insGenerate(b.dataset.ins)));
+  if(P.insTicker && list.some(p => p.ticker === P.insTicker)) insGenerate(P.insTicker);
+}
+async function insGenerate(ticker){
+  P.insTicker = ticker;
+  const body = $("#insBody"); if(!body) return;
+  document.querySelectorAll("#insPick .ins-chip").forEach(c => c.classList.toggle("on", c.dataset.ins === ticker));
+  body.innerHTML = `<div class="spinner" style="margin:26px auto"></div>`;
+  const token = P.insToken = (P.insToken || 0) + 1;
+
+  if(!P.histReady) await loadHistory();
+  if(token !== P.insToken) return;
+
+  const t = pTotals(pView());
+  const p = pViewMerged().find(x => x.ticker === ticker);
+  if(!p){ body.innerHTML = `<p class="ins-empty">That holding is not in the current account view.</p>`; return; }
+  p.weight = t.value > 0 ? p.marketValue/t.value*100 : null;
+
+  const st = insSeries(p.fetchSymbol || p.ticker);
+  const spyS = insSeries("SPY");
+  const built = insBuild(p, st, spyS ? spyS.r63 : null);
+
+  let notes = [];
+  try{ notes = await insBriefNotes(ticker); }catch(e){}
+  if(token !== P.insToken) return;
+  notes.forEach(n => built.rows.push({ c:"var(--gold)",
+    txt: `<b>From your ${esc(shortDate(n.date))} brief.</b> ${esc(n.lead)} ${esc(n.body)}` }));
+
+  body.innerHTML = `<div class="ins-head">
+      <span class="mk" style="background:${pcolor(p.ticker)}">${esc(String(p.ticker).slice(0,3))}${logoImg(p.ticker)}</span>
+      <span class="ins-head-t"><b>${esc(p.ticker)}${p.name ? " · " + esc(p.name) : ""}</b><span>${usd(p.price)} · ${esc(pctS(p.dayPct))} today · ${usd(p.marketValue,0)} held</span></span>
+      <button class="ins-regen" id="insRegen">⟳ Redo</button>
+    </div>
+    <p class="ins-verdict">${esc(built.verdict)}</p>`
+    + built.rows.map(r => `<div class="ins-row"><i style="background:${r.c}"></i><div>${r.txt}</div></div>`).join("")
+    + `<p class="ins-foot">Written in your browser at ${new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})} from the live quote, five years of daily closes, your own cost basis and the published briefs. Educational only — not investment advice.</p>`;
+  const rb = $("#insRegen");
+  if(rb) rb.addEventListener("click", () => insGenerate(ticker));
 }
 
 function drawDonut(groups, t, acctLabel){
@@ -6074,7 +6541,7 @@ function drawDonut(groups, t, acctLabel){
     const frac = t.value > 0 ? g.value/t.value : 0;
     const c = document.createElementNS("http://www.w3.org/2000/svg","circle");
     c.setAttribute("cx",cx); c.setAttribute("cy",cy); c.setAttribute("r",R);
-    c.setAttribute("fill","none"); c.setAttribute("stroke",pcolor(g.ticker)); c.setAttribute("stroke-width",26);
+    c.setAttribute("fill","none"); c.setAttribute("stroke",gcolor(g.ticker)); c.setAttribute("stroke-width",26);
     c.setAttribute("stroke-dasharray", `${Math.max(0,frac*C-2)} ${C}`);
     c.setAttribute("stroke-dashoffset", -off*C);
     if(P.filter && P.filter !== g.ticker) c.setAttribute("opacity",".3");
@@ -6089,57 +6556,77 @@ function drawDonut(groups, t, acctLabel){
   groups.forEach(g => {
     const d = document.createElement("div");
     d.className = "plg" + (P.filter === g.ticker ? " active" : "");
-    d.innerHTML = `<i style="background:${pcolor(g.ticker)}"></i>${esc(g.ticker)}`;
+    d.innerHTML = `<i style="background:${gcolor(g.ticker)}"></i>${esc(g.ticker)}`;
     d.addEventListener("click", () => { P.filter = P.filter === g.ticker ? null : g.ticker; renderPortfolio(); });
     leg.appendChild(d);
   });
 }
 
-function drawPBars(t){
-  const el = $("#pBars"); if(!el) return;
-  const day = P.perf === "day";
-  // metric that drives direction and length, sector-chart style
-  const metric = p => p.type === "cash" ? 0 : (day ? p.dayPct : (p.hasCost ? p.gainPct : p.dayPct));
-  const list = pViewMerged().slice().sort((a,b) => metric(b) - metric(a));   // best to worst
-  const posMax = Math.max(0, ...list.map(p => metric(p)));
-  const negMax = Math.max(0, ...list.map(p => -metric(p)));
-  const range = Math.max(.1, posMax + negMax);
-  const negShare = negMax > 0 ? Math.max(8, negMax/range*100) : 5;    // midline position (%)
-  const posLane = 100 - negShare, negLane = negShare;
-  // Reserve a hard margin (% of the full track) on whichever side a bar's value label sits,
-  // so the label can never render past the card edge, no matter how the data shakes out.
-  const LABEL_RESERVE = 11;
+/* ---------------------------------------------------------------------------
+   Positions, as cards. Replaces the old diverging-bar chart: the bars put each
+   logo inside a right-aligned name column, so the icons stepped left and right
+   with ticker length and had to stay tiny to fit. A card fixes the logo in one
+   corner of a known-size frame, which is what lets it be 52px.
+   --------------------------------------------------------------------------- */
+function pSparkSvg(p){
+  const h = P.histData && P.histData[p.fetchSymbol || p.ticker];
+  const c = h && h.c ? h.c.filter(v => v != null) : [];
+  const vals = c.slice(-30);
+  if(vals.length < 4) return `<div class="ptile-spark"></div>`;
+  const W = 104, H = 38, PAD = 5;
+  const min = Math.min(...vals), max = Math.max(...vals), span = (max - min) || 1;
+  const X = i => (i/(vals.length-1)*W).toFixed(1);
+  const Y = v => (H - PAD - (v-min)/span*(H - PAD*2)).toFixed(1);
+  const line = vals.map((v,i) => `${i?"L":"M"} ${X(i)} ${Y(v)}`).join(" ");
+  const up = vals[vals.length-1] >= vals[0];
+  const col = up ? "var(--up)" : "var(--down)";
+  const gid = "spk" + String(p.ticker).replace(/[^A-Za-z0-9]/g,"");
+  return `<div class="ptile-spark"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${col}" stop-opacity=".24"/><stop offset="100%" stop-color="${col}" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path d="${line} L ${W} ${H} L 0 ${H} Z" fill="url(#${gid})"/>
+    <path d="${line}" fill="none" stroke="${col}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+  </svg></div>`;
+}
+
+function drawPTiles(t){
+  const el = $("#pTiles"); if(!el) return;
+  const rank = p => p.type === "cash" ? -Infinity : (p.dayPct || 0);
+  const list = pViewMerged().slice().sort((a,b) => rank(b) - rank(a));
   el.innerHTML = "";
   list.forEach(p => {
-    const m = metric(p);
-    const share = t.value > 0 ? p.marketValue/t.value*100 : 0;
     const isCash = p.type === "cash";
-    const noCost = !day && !p.hasCost && !isCash;
-    const col = isCash ? "var(--topbar-muted)" : noCost ? "var(--gold)" : (m >= 0 ? "var(--up)" : "var(--down)");
-    const label = isCash ? "Cash" : pctS(m) + (noCost ? " today" : "");
-    const pos = m >= 0;
-    const lane = pos ? posLane : negLane;
-    const rawW = isCash ? 1.4 : Math.abs(m)/range * 94;
-    const w = isCash ? 1.4 : Math.max(1.4, Math.min(rawW, Math.max(1.4, lane - LABEL_RESERVE)));
-    const inside = !pos && w >= 12;   // negative labels sit inside the bar in white, like the sector chart
-    const barStyle = pos
-      ? `background:${col};left:${negShare}%;justify-content:flex-end`
-      : `background:${col};right:${100-negShare}%;justify-content:flex-start`;
-    const labelStyle = inside
-      ? "color:#fff"
-      : pos
-        ? `color:${isCash ? "var(--muted)" : col};position:absolute;left:calc(100% + 8px);white-space:nowrap`
-        : `color:${col};position:absolute;right:calc(100% + 8px);white-space:nowrap`;
-    const row = document.createElement("div"); row.className = "hrow";
-    row.style.cursor = "pointer";
-    row.innerHTML = `<div class="hname"><b>${esc(p.ticker)}</b> <span style="color:var(--muted);font-weight:400;font-size:11px">${share.toFixed(1)}%</span></div>
-      <div class="htrack"><div class="hmid" style="left:${negShare}%"></div>
-      <div class="hbar" style="${barStyle};width:0;overflow:visible"><span style="${labelStyle}">${esc(label)}</span></div></div>`;
-    row.addEventListener("click", () => { if(p.type !== "cash") openStockModal(p.ticker); });
-    el.appendChild(row);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{ row.querySelector(".hbar").style.width = w + "%"; }));
+    const share = t.value > 0 ? p.marketValue/t.value*100 : 0;
+    const col = isCash ? "var(--topbar-muted)" : (p.dayPct >= 0 ? "var(--up)" : "var(--down)");
+    const tile = document.createElement("div");
+    tile.className = "ptile" + (isCash ? " cash" : "");
+    tile.style.setProperty("--tile-accent", col);
+    const logo = isCash
+      ? `<div class="ptile-logo" style="background:var(--topbar-muted);font-size:20px">$</div>`
+      : `<div class="ptile-logo" style="background:${pcolor(p.ticker)}">${esc(String(p.ticker).slice(0,4))}${logoImg(p.ticker)}</div>`;
+    const chg = isCash
+      ? `<div class="ptile-chg" style="color:var(--muted);font-size:13px">Cash<small>no daily move</small></div>`
+      : `<div class="ptile-chg" style="color:${col}">${esc(pctS(p.dayPct))}<small>${esc(usdS(p.dayDollar))}</small></div>`;
+    // deliberate two-line stack: at tile width this wrapped anyway, and a forced break
+    // keeps every card's value block the same height instead of wrapping at random.
+    const sub = isCash
+      ? `${share.toFixed(1)}% of view<br>money market`
+      : `${share.toFixed(1)}% of view<br>` + (p.hasCost ? `${pctS(p.gainPct)} all-time` : `no cost basis`);
+    tile.innerHTML = `<div class="ptile-top">${logo}
+        <div class="ptile-id"><b>${esc(p.ticker)}</b><span>${esc(p.name || "")}</span></div>${chg}</div>
+      <div class="ptile-foot">
+        <div class="ptile-val"><b>${usd(p.marketValue,0)}</b><span>${sub}</span></div>
+        ${isCash ? `<div class="ptile-spark"></div>` : pSparkSvg(p)}
+      </div>
+      <div class="ptile-w"><i style="width:${Math.max(2, Math.min(100, share)).toFixed(1)}%"></i></div>`;
+    if(!isCash) tile.addEventListener("click", () => openStockModal(p.ticker));
+    el.appendChild(tile);
   });
+  if(!P.histReady) loadHistory();     // sparklines fill in when the daily closes land
 }
+/* Repaint the tiles in place (keeps scroll position) once daily history arrives. */
+function pRepaintTiles(){ if($("#pTiles")) drawPTiles(pTotals(pView())); }
 
 const PCOLS = [
   {k:"ticker",label:"Symbol"},{k:"account",label:"Account"},{k:"shares",label:"Shares"},
@@ -6162,8 +6649,10 @@ function pHead(){
 function pTable(){
   const tb = $("#pBody"); if(!tb) return; tb.innerHTML = "";
   let rows = pViewMerged().slice();
-  if(P.filter) rows = rows.filter(p => p.ticker === P.filter);
+  if(P.filter) rows = rows.filter(p => p.ticker === P.filter || tickerSector(p.ticker) === P.filter);
   if(P.search){ const s = P.search.toLowerCase(); rows = rows.filter(p => p.ticker.toLowerCase().includes(s) || p.name.toLowerCase().includes(s)); }
+  if(P.quick === "gain") rows = rows.filter(p => p.type !== "cash" && p.dayDollar > 0);
+  if(P.quick === "loss") rows = rows.filter(p => p.type !== "cash" && p.dayDollar < 0);
   const nv = v => v == null ? -Infinity : v;
   rows.sort((a,b) => { const x = a[P.sortKey], y = b[P.sortKey];
     if(typeof x === "string") return x.localeCompare(y) * P.sortDir;
@@ -6174,7 +6663,7 @@ function pTable(){
     const ab = p.account === "all" ? "ALL" : p.account === "roth" ? "ROTH" : p.account === "crypto" ? "CRYPTO" : "INDIV";
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td><div class="ptk"><div class="mk" style="background:${pcolor(p.ticker)}">${esc(p.ticker.slice(0,4))}</div>
+      <td><div class="ptk"><div class="mk" style="background:${pcolor(p.ticker)};position:relative;overflow:hidden">${esc(p.ticker.slice(0,4))}${isCash?"":logoImg(p.ticker)}</div>
         <div class="nm"><b>${esc(p.ticker)}</b><span>${esc(p.name)}</span></div></div></td>
       <td><span class="abadge ${p.account}">${ab}</span></td>
       <td>${p.shares.toLocaleString("en-US",{maximumFractionDigits:8})}</td>
@@ -6881,11 +7370,16 @@ async function renderBrainFoodDeck(gate){
    congruent. Don't get rid of any games though."
 
    The old page was three different visual languages stacked up: big colored boxes for the
-   built-ins, then list rows for the links, split into four headed sections you had to scroll
-   past. Now every game -- built-in or link -- is the SAME tile, in ONE grid, and the sections
-   became filter chips. The built-ins are still obviously the main event (accent ring, a
-   PLAY HERE badge, and their own live stat line); the links carry their favicon and an ↗.
-   A header ring shows how much of today is done and hands you the next unplayed one. */
+   built-ins, then list rows for the links. Every game -- built-in or link -- is the SAME tile.
+   The built-ins are still obviously the main event (accent ring, a PLAY HERE badge, and their
+   own live stat line); the links carry their favicon and an ↗. A header ring shows how much
+   of today is done and hands you the next unplayed one.
+
+   Round 2 (Eli, Sep 2026): "not a big fan of the tabs to see different categories" -- an
+   in-between version grouped everything into one grid behind clickable filter chips (see
+   renderGamesLauncher's dedicated comment below), which meant clicking through categories to
+   see the whole arcade. Now every tile is visible at once, grouped under static section
+   headers instead -- scroll, don't click. */
 function renderGamesLauncher(){
   if(!bfSeenToday()){ renderBrainFoodGate(); return; }
   const panel = $("#panel-quiz");
@@ -6943,14 +7437,19 @@ function renderGamesLauncher(){
       <span class="gt-check">✓</span>
     </a>`;
 
-  const cats = [
-    { k:"all",    n:"Everything", c: total },
-    { k:"here",   n:"Play here",  c: built.length },
-    { k:"word",   n:"Word & number", c: links.filter(l => l.cat === "word").length },
-    { k:"geo",    n:"Geography",  c: links.filter(l => l.cat === "geo").length },
-    { k:"logic",  n:"Logic",      c: links.filter(l => l.cat === "logic").length },
-    { k:"visual", n:"Visual",     c: links.filter(l => l.cat === "visual").length }
-  ].filter(c => c.c > 0);
+  // Sep 2026 (Eli): "I'm not a big fan of the tabs to see different categories" -- the old
+  // .ga-cats row filtered the grid down to one category at a time (everything else hidden),
+  // so seeing the whole arcade meant clicking through five tabs. Sections replace that: every
+  // game is on the page at once, still grouped by category via the same static-header style
+  // ("game-cat") the rest of the app already uses for Brain Food -- nothing to click, nothing
+  // hidden, just scroll.
+  const sections = [
+    { n:"Play here",       tiles: built.map(builtTile) },
+    { n:"Word & number",   tiles: links.filter(l => l.cat === "word").map(linkTile) },
+    { n:"Geography",       tiles: links.filter(l => l.cat === "geo").map(linkTile) },
+    { n:"Logic",           tiles: links.filter(l => l.cat === "logic").map(linkTile) },
+    { n:"Visual",          tiles: links.filter(l => l.cat === "visual").map(linkTile) }
+  ].filter(s => s.tiles.length);
 
   panel.innerHTML = `<div class="games-wrap">
     <div class="ga-head">
@@ -6966,9 +7465,7 @@ function renderGamesLauncher(){
       ${nextUp ? `<button class="ga-next" data-game="${nextUp.id}">Next: <b>${esc(nextUp.name)}</b> ▶</button>`
                : `<span class="ga-next ga-done">All dailies done 🎉</span>`}
     </div>
-    <div class="ga-cats" role="tablist">${cats.map((c,i) =>
-      `<button class="ga-cat${i===0?" on":""}" data-cat="${c.k}">${esc(c.n)}<i>${c.c}</i></button>`).join("")}</div>
-    <div class="gt-grid">${built.map(builtTile).join("")}${links.map(linkTile).join("")}</div>
+    ${sections.map(s => `<div class="game-cat">${esc(s.n)}</div><div class="gt-grid">${s.tiles.join("")}</div>`).join("")}
     <div id="gamesClose"></div>
   </div>`;
 
@@ -6976,11 +7473,6 @@ function renderGamesLauncher(){
   panel.querySelectorAll(".gt-built[data-game]").forEach(el => el.addEventListener("click", () => open(el.dataset.game)));
   panel.querySelectorAll(".ga-next[data-game]").forEach(el => el.addEventListener("click", () => open(el.dataset.game)));
   panel.querySelectorAll(".gt-ext[data-game]").forEach(el => el.addEventListener("click", () => { markGamePlayed(el.dataset.game); el.classList.add("played"); }));
-  panel.querySelectorAll(".ga-cat").forEach(btn => btn.addEventListener("click", () => {
-    const k = btn.dataset.cat;
-    panel.querySelectorAll(".ga-cat").forEach(b => b.classList.toggle("on", b === btn));
-    panel.querySelectorAll(".gt").forEach(t => { t.hidden = !(k === "all" || t.dataset.cat === k); });
-  }));
 }
 
 function qBestLabel(){ const b = localStorage.getItem("dh-quiz-best"); return b ? "Best "+b : "Not played yet"; }

@@ -24,3 +24,17 @@ kind of key is meant to be public and is not by itself a reason for a takedown. 
 down in Google Cloud (HTTP referrer restriction) and tightening Firestore rules is still wise.
 
 The calendar-refresh workflow and the daily-brief prompt were recovered but taken out on purpose. See AUDIT.md.
+
+## Update, Dec 17 2026: page is now the Sep 21 version
+
+`index.html` is now the copy Claude saved to `~/Downloads/index.html` on Sep 21, 2026. A cloud session confirmed it was byte-identical to the repo's `main` at that time. It includes everything up to the Portfolio redesign and Monday fixes.
+
+Not included:
+- The Sep 21 evening change that swapped game-launcher emoji for real logos.
+- Anything changed after Sep 22 (e.g. the October "Meds due" work). No copy of those changes has been found yet.
+
+Changed for the new home:
+- Data now loads from this site, not raw.githubusercontent.com.
+- The calendar "refresh" button that linked to the old repo's Actions page is gone.
+
+Data files are the newest Chrome had cached (Nov 23). They stay frozen until updates are set up again without GitHub Actions.
