@@ -27,8 +27,9 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dh_crypto import decrypt_json, encrypt_json, read_passphrase  # noqa: E402
 
-UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36")
+UA = "Mozilla/5.0"   # Yahoo answers 429 to full browser strings from scripts (Dec 2026)
+# The market board on the Markets page (same symbols as BOARD_LIVE_SYMS in index.html).
+BOARD_SYMS = ["^GSPC", "^IXIC", "^DJI", "VTI", "GC=F", "BZ=F", "^IRX", "2YY=F", "^TNX", "^TYX"]
 HOSTS = ["https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com"]
 
 
@@ -103,23 +104,41 @@ def main():
             fresh += 1
         time.sleep(0.25)  # be polite; 12 symbols is well under any limit
 
-    if not fresh:
+    # the market board snapshot the page paints first (Dec 2026: rebuilt, the October version was lost)
+    prev_board = {}
+    if os.path.exists(out_path):
+        try:
+            prev_board = decrypt_json(json.load(open(out_path)), passphrase).get("board", {})
+        except Exception:  # noqa: BLE001
+            prev_board = {}
+    board, bfresh = dict(prev_board), 0
+    for s in BOARD_SYMS:
+        q = fetch_chart(s, session)
+        if q:
+            board[s] = q
+            bfresh += 1
+        time.sleep(0.25)
+
+    if not fresh and not bfresh:
         print("Yahoo returned nothing for any symbol; leaving the previous quotes file untouched")
         return 0
 
     # Skip the commit when nothing actually moved (weekends, overnight): a re-encrypt with a
     # new IV would otherwise look like a change every single tick.
-    if quotes == previous:
+    if quotes == previous and board == prev_board:
         print(f"quotes unchanged for all {len(syms)} symbols; not rewriting")
         return 0
 
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     payload = {
-        "updated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "updated": now_iso,
         "quotes": quotes,
+        "board": board,
+        "boardAt": now_iso,
     }
     with open(out_path, "w") as f:
         json.dump(encrypt_json(payload, passphrase), f)
-    print(f"wrote {out_path}: {fresh}/{len(syms)} symbols refreshed")
+    print(f"wrote {out_path}: {fresh}/{len(syms)} holdings, {bfresh}/{len(BOARD_SYMS)} board symbols refreshed")
     return 0
 
 
