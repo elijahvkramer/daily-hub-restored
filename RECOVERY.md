@@ -25,13 +25,17 @@ down in Google Cloud (HTTP referrer restriction) and tightening Firestore rules 
 
 The calendar-refresh workflow and the daily-brief prompt were recovered but taken out on purpose. See AUDIT.md.
 
-## Update, Dec 17 2026: page is now the Sep 21 version
+## Update, Dec 17 2026: page is now the Oct 16 version
 
-`index.html` is now the copy Claude saved to `~/Downloads/index.html` on Sep 21, 2026. A cloud session confirmed it was byte-identical to the repo's `main` at that time. It includes everything up to the Portfolio redesign and Monday fixes.
+`index.html` is the newest full copy found. It was attached to the claude.ai chat "Portfolio section audit and fixes" on Oct 16, 2026, at 20:16 UTC (1,521,326 bytes). Its helper files came from other October chats:
 
-Not included:
-- The Sep 21 evening change that swapped game-launcher emoji for real logos.
-- Anything changed after Sep 22 (e.g. the October "Meds due" work). No copy of those changes has been found yet.
+- `sync-core.js`: from "Subtask completion animations", Oct 14
+- `app-shell.js`: from "Remove treatment tracker", Oct 21. Backward compatible, fixes only.
+- `sw.js`: from "iPhone app notifications setup", Oct 10
+
+Not included (no full copy found; these went straight to the old repo):
+- Oct 17-21 changes such as the Bible verse memorization feature and removing the treatment tracker.
+- `data/words.json.enc` (word game data) and the news files.
 
 Changed for the new home:
 - Data now loads from this site, not raw.githubusercontent.com.
