@@ -5686,8 +5686,14 @@ function parseEventLead(lead, body, fallbackDate){
   let dateStr = fallbackDate || null, startMin = null, endMin = null;
   if(dm){
     tw = dm[1].toUpperCase(); td = dm[2]+"/"+dm[3]; small = td.length > 4;
-    const y = (fallbackDate || S.date.calendar || todayCT()).slice(0,4);
-    dateStr = `${y}-${String(dm[2]).padStart(2,"0")}-${String(dm[3]).padStart(2,"0")}`;
+    /* "Fri 1/1" carries no year: take the year that puts it nearest the reference day, so a
+       late-December fortnight can hold January dates (and an early-January one December's) */
+    const ref = (fallbackDate || S.date.calendar || todayCT());
+    let y = +ref.slice(0,4);
+    const md = `${String(dm[2]).padStart(2,"0")}-${String(dm[3]).padStart(2,"0")}`;
+    const near = yy => Math.abs(new Date(`${yy}-${md}T12:00:00`) - new Date(ref+"T12:00:00"));
+    if(near(y+1) < near(y)) y += 1; else if(near(y-1) < near(y)) y -= 1;
+    dateStr = `${y}-${md}`;
   }
   else if(tm){ tw = "TIME"; td = tm[1]+(tm[2]?":"+tm[2]:"")+tm[3]; small = true; }
   else if(fallbackDate){ const dt = new Date(fallbackDate+"T12:00:00"); tw = dt.toLocaleDateString("en-US",{weekday:"short"}).toUpperCase(); td = (dt.getMonth()+1)+"/"+dt.getDate(); small = td.length > 4; }
@@ -5905,7 +5911,8 @@ function buildMiniCal(todayList, radarList, todayDate){
     const ev = parseEventLead(lead, body, null);
     const isTodo = typeof item !== "string" && !!item.isTodo;
     const isSpan = typeof item !== "string" && !!item.endDate;
-    if(!isSpan) add(ev.dateStr, ev.title || body || (typeof item==="string"?item:""), eventTimeText(lead), isTodo, eventStartTimeText(lead), item && item.cat);
+    const dstr = (typeof item !== "string" && item.date) || ev.dateStr;   // server sends the full date
+    if(!isSpan) add(dstr, ev.title || body || (typeof item==="string"?item:""), eventTimeText(lead), isTodo, eventStartTimeText(lead), item && item.cat);
     addSpan(item, null);
   });
   const start = new Date(base); start.setDate(base.getDate() - base.getDay());   // Sunday of this week
@@ -6968,7 +6975,7 @@ function refreshCalendarDueOverlay(root, d, todosState){
     if(keep){ const nsc = todaySlot.querySelector(".ag-scroll"); if(nsc) nsc.scrollTop = keep; }
   }
   if(triple){
-    triple.innerHTML = `<div class="bento-card cal-card cal-full">${buildMiniCal(mergedToday, mergedRadar, d.date)}</div>`;
+    triple.innerHTML = `<div class="bento-card cal-card cal-full">${buildMiniCal(mergedToday, [...(d.past||[]), ...mergedRadar], d.date)}</div>`;
     const calCard = triple.querySelector(".cal-card");
     if(calCard) wireMiniCal(calCard);
   }
@@ -8002,7 +8009,7 @@ function renderCalendarBody(p, d){
      by the calendar-refresh GitHub Actions workflow (runs every 15 min on GitHub's own
      servers via a service account — see MEMORY.md). Eli, Sep 2026: moved above the Running
      Outlook -- swapped their order on Home. ---- */
-  h += `<div id="todayTriple"><div class="bento-card cal-card cal-full">${buildMiniCal(todayList, radarList, d.date)}</div></div>`;
+  h += `<div id="todayTriple"><div class="bento-card cal-card cal-full">${buildMiniCal(todayList, [...(d.past||[]), ...radarList], d.date)}</div></div>`;
 
   /* ---- Running Outlook: where the asset classes stand + how to explain them ---- */
   h += `<div class="bento-card" id="deskCard"><div class="bc-label">Running Outlook</div><div class="desk-grid"><div class="spinner" style="margin:18px auto"></div></div></div>`;

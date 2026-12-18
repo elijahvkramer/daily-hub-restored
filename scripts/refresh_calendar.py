@@ -42,7 +42,22 @@ CALENDAR_IDS = [
     "6668454f24e15ba8a30ea5f496b32f9713c27bb5bde025f21eaaea6f831a09e9@group.calendar.google.com",
     "73f90f2a90ecc6ef0895707a47af926c2f70714a4ad692aac3871c38054681e3@group.calendar.google.com",  # Redtail
     "en.usa#holiday@group.v.calendar.google.com",  # public calendar; readable without an explicit share
+    # "Hub Birthdays" (shown as "Birthdays" in Google): copies of every contact birthday, made
+    # Oct 2026 because the service account cannot see Google's native birthday events. Without
+    # this line no birthday ever reaches the site.
+    "527e24b1bf13963c357d62c167467a5d72f4b1e9303aed8e18151e9a56415856@group.calendar.google.com",
 ]
+
+# Colour category per calendar (the site's calCat(): birthday / holiday / family / couple; work
+# and personal both render as the normal blue). A birthday title wins on any calendar.
+CALENDAR_CATS = {
+    "en.usa#holiday@group.v.calendar.google.com": "holiday",
+    "527e24b1bf13963c357d62c167467a5d72f4b1e9303aed8e18151e9a56415856@group.calendar.google.com": "birthday",
+    "family13940029292116141615@group.calendar.google.com": "family",
+    "6668454f24e15ba8a30ea5f496b32f9713c27bb5bde025f21eaaea6f831a09e9@group.calendar.google.com": "couple",
+    "73f90f2a90ecc6ef0895707a47af926c2f70714a4ad692aac3871c38054681e3@group.calendar.google.com": "work",
+}
+BIRTHDAY_RE = re.compile(r"\bbirthday\b|\bb-?day\b", re.I)
 
 WINDOW_DAYS = 15  # matches the retired live-sync window (today + 15 days)
 
@@ -142,11 +157,20 @@ def format_event(ev, is_today):
     result = {"lead": lead, "body": body}
     if end_date_str:
         result["endDate"] = end_date_str  # additive field; existing {lead,body} shape unchanged otherwise
+        result["startDate"] = s["date"]
+    cat = "birthday" if BIRTHDAY_RE.search(summary) else ev.get("_cat")
+    if cat:
+        result["cat"] = cat
+    # full date, so the site never has to guess the year from "Fri 1/1" across New Year
+    result["date"] = s["date"] if is_all_day else ct_date_str(datetime.datetime.fromisoformat(s["dateTime"]))
     return result
 
 
 def bucket_events(items, today_date_str):
-    today, radar = [], []
+    """today = events on today; radar = later days; past = earlier days of the shown fortnight
+    (the Two-Week View starts on this week's Sunday, so Sun..yesterday must be filled too).
+    A multi-day event that started earlier but is still running counts as today/upcoming."""
+    today, radar, past = [], [], []
     for ev in items:
         if ev.get("status") == "cancelled":
             continue
@@ -162,6 +186,12 @@ def bucket_events(items, today_date_str):
             today.append(format_event(ev, True))
         elif date_str > today_date_str:
             radar.append(format_event(ev, False))
+        else:
+            f = format_event(ev, False)
+            if f.get("endDate") and f["endDate"] >= today_date_str:
+                radar.append(f)          # still running: keep it where the dashboard looks
+            else:
+                past.append(f)
     # stable de-dup: same calendar item can't repeat, but overlapping calendars
     # (e.g. an event Eli is on in two calendars) could — collapse exact dupes.
     def dedupe(lst):
@@ -174,7 +204,7 @@ def bucket_events(items, today_date_str):
             seen.add(key)
             out.append(item)
         return out
-    return dedupe(today), dedupe(radar)
+    return dedupe(today), dedupe(radar), dedupe(past)
 
 
 # ---------- encryption (shared with every other script: scripts/dh_crypto.py) ----------
@@ -332,18 +362,30 @@ def main():
 
     time_min = datetime.datetime(today_ct.year, today_ct.month, today_ct.day, tzinfo=CT)
     time_max = time_min + datetime.timedelta(days=WINDOW_DAYS)
+    # the Two-Week View begins on this week's Sunday: fetch from there so earlier days this
+    # week still show their events (Eli, Dec 2026: "it should be showing everything")
+    week_start = today_ct - datetime.timedelta(days=(today_ct.weekday() + 1) % 7)
+    grid_min = datetime.datetime(week_start.year, week_start.month, week_start.day, tzinfo=CT)
+    grid_max = grid_min + datetime.timedelta(days=21)
+    fetch_min, fetch_max = min(grid_min, time_min), max(grid_max, time_max)
 
     print(f"refresh_calendar: today (CT) = {today_str}, window = {time_min.isoformat()} .. {time_max.isoformat()}")
 
     creds = get_credentials(key_path)
     all_items = []
     for cal_id in CALENDAR_IDS:
-        items = fetch_events(creds, cal_id, time_min, time_max)
+        try:
+            items = fetch_events(creds, cal_id, fetch_min, fetch_max)
+        except Exception as e:  # noqa: BLE001 -- one bad calendar must not blank the others
+            print(f"  ! {cal_id}: {e}", file=sys.stderr)
+            continue
+        for it in items:
+            it["_cat"] = CALENDAR_CATS.get(cal_id)
         print(f"  {cal_id}: {len(items)} events")
         all_items.extend(items)
 
-    today_list, radar_list = bucket_events(all_items, today_str)
-    print(f"  bucketed: today={len(today_list)} radar={len(radar_list)}")
+    today_list, radar_list, past_list = bucket_events(all_items, today_str)
+    print(f"  bucketed: past={len(past_list)} today={len(today_list)} radar={len(radar_list)}")
 
     # A second, much wider sweep purely for the countdown rail at the top of the Home tab.
     # It is deliberately separate from the 15-day dashboard window: birthdays, drill
@@ -399,6 +441,7 @@ def main():
     merged["date"] = today_str
     merged["today"] = today_list
     merged["radar"] = radar_list
+    merged["past"] = past_list
     if countdowns:
         merged["countdowns"] = countdowns
 
@@ -440,6 +483,9 @@ def run_companions(pass_path, repo_dir):
     jobs = [
         ("portfolio quotes", [sys.executable, os.path.join(here, "refresh_quotes.py"), pass_path, repo_dir], 120),
         ("rate board", [sys.executable, os.path.join(here, "refresh_rates.py"), pass_path, repo_dir], 90),
+        # the News edition itself (Dec 2026: replaces the retired GitHub-Actions brief); it
+        # rebuilds at most every 2 hours and must run before the photo pass below
+        ("news edition", [sys.executable, os.path.join(here, "build_news.py"), pass_path, repo_dir], 240),
         ("news photos", [sys.executable, os.path.join(here, "enrich_news.py"), pass_path, repo_dir], 240),
         ("crossword", ["node", os.path.join(here, "build_crossword.js"), pass_path, repo_dir], 240),
     ]
