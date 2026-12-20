@@ -1,14 +1,14 @@
 {
- "updated": "2026-12-20T05:05:58+00:00",
- "date": "2026-12-19",
+ "updated": "2026-12-20T11:06:06+00:00",
+ "date": "2026-12-20",
  "items": 41,
- "had_photos": 35,
- "filled_this_run": 0,
+ "had_photos": 32,
+ "filled_this_run": 6,
  "from_feed": 0,
- "from_article": 0,
+ "from_article": 6,
  "from_wikipedia": 0,
- "feed_pool": 138,
- "videos": 0,
- "with_video": 2,
- "still_missing": 6
+ "feed_pool": 139,
+ "videos": 1,
+ "with_video": 1,
+ "still_missing": 3
 }
