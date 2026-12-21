@@ -55,7 +55,7 @@ from dh_crypto import decrypt_json, encrypt_json, read_passphrase  # noqa: E402
 
 CT = ZoneInfo("America/Chicago")
 REBUILD_HOURS = 2
-BUILDER_VERSION = 3
+BUILDER_VERSION = 4
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36")
 GN = "https://news.google.com/rss/search?q={}&hl=en-US&gl=US&ceid=US:en"
@@ -178,7 +178,8 @@ SECTIONS = [
      "gn": None},
     # Sports is inserted here (see build)
     {"title": "Random", "n": 5, "need": None, "avoid": R(r"\b(trump|congress|senate|election|killed|dead|"
-                                                         r"death|shooting|murder|war\b|ukraine|gaza)\b"),
+                                                         r"death|shooting|murder|war\b|ukraine|gaza|trailers?|"
+                                                         r"teaser|movie|film|tv series|\(video\)|photo of the day)\b"),
      "own": ["upi_odd", "smithsonian", "livescience", "space", "npr_sci", "bbc_sci"],
      "general": [], "max_h": 48, "gn": None},
 ]
@@ -203,7 +204,7 @@ GENERAL = [  # (sport key, espn sport path, max stories) -- weighted to what Eli
 ]
 GENERAL_N = 7
 SPORTS_JUNK = R(r"\b(odds|betting|bets?\b|best bets|picks|predictions?|props?|parlays?|dfs|fantasy|"
-                r"inactives|sleepers|start 'em|waiver|highlights|best plays|top plays|power rankings? quiz|"
+                r"inactives|sleepers|start 'em|waiver|highlights?|highlight reel|best plays|top plays|power rankings? quiz|"
                 r"stephen a\.?|first take|get up|pat mcafee|how to watch|where to watch|tv schedule|"
                 r"livestream|stream)\b")
 SOURCE_NAMES = {
@@ -304,12 +305,14 @@ def parse_feed(raw, feed_url):
                 for g in c:
                     if local(g.tag) in ("content", "thumbnail") and g.get("url"):
                         imgs.append((int(g.get("width") or 0), g.get("url")))
-            elif k == "source" and c.text:
+            elif k == "source" and c.text and not re.match(r"\s*https?://", c.text):
                 f["source"] = clean(c.text)
         if imgs:
             f["img"] = max(imgs, key=lambda x: x[0])[1]
             # BBC only lists a 240px thumbnail; its image server has every width
             f["img"] = re.sub(r"(ichef\.bbci\.co\.uk/(?:ace/)?(?:standard|news))/\d+/", r"\1/976/", f["img"])
+            # Live Science / Space.com list a 320px thumbnail; their CDN serves any width
+            f["img"] = re.sub(r"(futurecdn\.net/[\w-]+?)-\d{3,4}-\d{2}(\.\w+)$", r"\1-1200-80\2", f["img"])
         if not f["img"] and f.get("desc"):
             m = re.search(r'<img[^>]+src="([^"]+)"', f["desc"])
             if m:
@@ -549,7 +552,8 @@ def build(now=None, repo=".", pw=None):
         if len(got) < 2:  # ESPN thin or down: Google News for this team
             try:
                 gnx = [x for x in parse_feed(get(gn_jobs[key])[0], gn_jobs[key])
-                       if must.search(x["title"]) and not never.search(x["title"])]
+                       if must.search(x["title"]) and not never.search(x["title"])
+                       and not SPORTS_JUNK.search(x["title"])]
             except Exception as e:  # noqa: BLE001
                 gnx = []
                 print(f"   google news failed: {key} ({type(e).__name__})", file=sys.stderr)
