@@ -14,7 +14,7 @@ Object.assign(B, { iso, D, today, add, gap, avg, med, r1 });
 const MET = B.MET = { gas:['Gas',0,0,10,1], loose:['Loose stools',0,0,20,.7], bmn:['Bowel movements',0,0,20,.7], bloat:['Bloating',0,0,10,1], pain:['Belly pain',0,0,10,1], burn:['Heartburn',0,0,10,1], energy:['Morning energy',1,0,10,1], energyPm:['Afternoon energy',1,0,10,1], stress:['Stress',0,0,10,1], sleep:['Hours slept',1,0,24,.5], hrv:['HRV',1,1,300,5], rhr:['Resting heart rate',0,20,220,2], weight:['Weight',null,60,600,1], temp:['Temperature',null,90,115,.4], sys:['Blood pressure, top',0,60,260,5], dia:['Blood pressure, bottom',0,30,180,4], drinks:['Alcoholic drinks',0,0,40,1], pouches:['Nicotine pouches',0,0,60,1], coffee:['Coffees',null,0,20,1], water:['Water, oz',null,0,400,10], mins:['Training minutes',1,0,900,10], steps:['Steps',1,0,100000,1000] };
 const num = v => v === '' || v == null || !isFinite(+v) ? null : +v;
 B.val = (d, k) => !d ? null : k === 'loose' ? (d.bm?.length ? d.bm.filter(b => b.t >= 6).length : d.nobm ? 0 : null) : k === 'bmn' ? (d.bm?.length ?? (d.nobm ? 0 : null)) : k.startsWith('q:') ? num(d['q_' + k.slice(2)]) : num(d[k]);
-const real = d => d && Object.keys(d).some(k => !['date', 'done', 'said', 'fin'].includes(k));
+const real = d => d && Object.keys(d).some(k => !['date', 'done', 'said', 'fin', 'nodinner'].includes(k));
 B.real = real;
 B.logged = upto => Object.keys(H.days()).filter(k => (!upto || k <= upto) && real(H.days()[k])).sort();
 const sup = () => Object.fromEntries(H.all('supp').map(s => [s.id, s.name]));

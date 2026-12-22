@@ -6,7 +6,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const COL={heart:'#c8323f',coronary_arteries:'#c8323f',aorta:'#c8323f',carotid_l:'#c8323f',carotid_r:'#c8323f',arteries_thorax:'#c8323f',liver:'#a5483c',gallbladder:'#7f9a5a',stomach:'#dd9a8c',esophagus:'#dd9a8c',colon:'#d98f86',small_intestine:'#e8a99c',appendix:'#d98f86',kidney_l:'#b03a46',kidney_r:'#b03a46',ureter_l:'#dba05f',ureter_r:'#dba05f',bladder:'#e3b77c',vena_cava_inferior:'#5a78b8',brain:'#e3b1ab',cerebellum:'#d79d97',brainstem:'#e3b1ab',pancreas:'#e5b566',adrenal_l:'#e2b04a',adrenal_r:'#e2b04a',larynx:'#e0a06a',trachea:'#dfe4ea',lung_l:'#e7bdbd',lung_r:'#e7bdbd',spleen:'#e0304a'};
 const MUS=/^(quadriceps|chest_muscles|deltoid|upper_arm_muscles|abdominal_muscles|trapezius)/,BONE=/^(ribs|sternum|clavicle|scapula|spine|pelvis|skull|mandible|humerus)/;
-export const FOCUS={kidneys:['kidney_l','kidney_r','ureter_l','ureter_r','bladder','aorta','vena_cava_inferior'],heart:['heart','coronary_arteries','aorta','carotid_l','carotid_r','arteries_thorax'],immunity:['spleen'],gut:['stomach','esophagus','small_intestine','colon','appendix'],brain:['brain','cerebellum','brainstem'],liver:['liver','gallbladder'],thyroid:['larynx','trachea'],pancreas:['pancreas'],hormones:['adrenal_l','adrenal_r'],lungs:['lung_l','lung_r','trachea'],muscles:['chest_muscles','deltoid','upper_arm_muscles','abdominal_muscles','trapezius'],bones:['ribs','sternum','clavicle','scapula','spine','pelvis','humerus','skull']};
+export const FOCUS={kidneys:['kidney_l','kidney_r','aorta','vena_cava_inferior'],heart:['heart','coronary_arteries','aorta','carotid_l','carotid_r','arteries_thorax'],immunity:['spleen'],gut:['stomach','esophagus','small_intestine','colon','appendix'],brain:['brain','cerebellum','brainstem'],liver:['liver','gallbladder'],thyroid:['larynx','trachea'],pancreas:['pancreas'],hormones:['adrenal_l','adrenal_r'],lungs:['lung_l','lung_r','trachea'],muscles:['chest_muscles','deltoid','upper_arm_muscles','abdominal_muscles','trapezius'],bones:['ribs','sternum','clavicle','scapula','spine','pelvis','humerus','skull']};
 const ANCH={kidneys:['kidney_r'],heart:['heart'],immunity:['spleen'],gut:['small_intestine'],brain:['brain'],liver:['liver'],thyroid:['larynx'],pancreas:['pancreas'],hormones:['adrenal_l'],lungs:['lung_r'],muscles:['chest_muscles_r'],bones:['clavicle_l']};
 let cache=null;
 export async function mount(el,{src,focus='kidneys',dark=false,onMove}){
@@ -18,11 +18,11 @@ export async function mount(el,{src,focus='kidneys',dark=false,onMove}){
   cache=cache||new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(src);cache.catch(()=>{cache=null});
   const g=(await cache).scene.clone(true);const spin=new T.Group();s.add(spin);spin.add(g);g.updateMatrixWorld(true);
   const box=new T.Box3().setFromObject(g),z=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3());g.position.set(-c.x,-box.min.y,-c.z);spin.updateMatrixWorld(true);
-  const y0=.475*z.y,y1=1.015*z.y,clip=[new T.Plane(new T.Vector3(0,1,0),-y0)];
+  const y0=.512*z.y,y1=1.02*z.y,clip=[new T.Plane(new T.Vector3(0,1,0),-y0)];
   const M=[];g.traverse(o=>{if(o.isMesh){let n=o.name;if(!COL[n]&&!BONE.test(n)&&!MUS.test(n)&&!/^skin/.test(n)&&o.parent)n=/^(skin|[a-z])/.test(o.parent.name)?o.parent.name:n;M.push([o,n.replace(/_\d+$/,'')])}});
-  const glass=(col,edge,a0,a1,pw)=>new T.ShaderMaterial({transparent:true,depthWrite:false,clipping:true,clippingPlanes:clip,uniforms:{k:{value:1},c:{value:new T.Color(col)},e:{value:new T.Color(edge)}},
-    vertexShader:'varying vec3 n;\n#include <clipping_planes_pars_vertex>\nvoid main(){vec4 mvPosition=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);\n#include <clipping_planes_vertex>\ngl_Position=projectionMatrix*mvPosition;}',
-    fragmentShader:`varying vec3 n;uniform vec3 c,e;uniform float k;\n#include <clipping_planes_pars_fragment>\nvoid main(){\n#include <clipping_planes_fragment>\nfloat d=abs(normalize(n).z);float f=pow(1.-d,${pw.toFixed(2)});float l=.5+.5*dot(normalize(n),normalize(vec3(-.4,.5,.7)));gl_FragColor=vec4(mix(c*(.75+.35*l),e,f),(${a0.toFixed(2)}+f*${a1.toFixed(2)})*k);}`});
+  const glass=(col,edge,a0,a1,pw)=>new T.ShaderMaterial({transparent:true,depthWrite:false,clipping:true,clippingPlanes:clip,uniforms:{k:{value:1},yb:{value:new T.Vector2(y0,y0+.05*z.y)},c:{value:new T.Color(col)},e:{value:new T.Color(edge)}},
+    vertexShader:'varying vec3 n;varying float wy;\n#include <clipping_planes_pars_vertex>\nvoid main(){vec4 mvPosition=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);wy=(modelMatrix*vec4(position,1.)).y;\n#include <clipping_planes_vertex>\ngl_Position=projectionMatrix*mvPosition;}',
+    fragmentShader:`varying vec3 n;varying float wy;uniform vec2 yb;uniform vec3 c,e;uniform float k;\n#include <clipping_planes_pars_fragment>\nvoid main(){\n#include <clipping_planes_fragment>\nfloat d=abs(normalize(n).z);float f=pow(1.-d,${pw.toFixed(2)});float l=.5+.5*dot(normalize(n),normalize(vec3(-.4,.5,.7)));gl_FragColor=vec4(mix(c*(.75+.35*l),e,f),(${a0.toFixed(2)}+f*${a1.toFixed(2)})*k*smoothstep(yb.x,yb.y,wy));}`});
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   let F=focus,DK=dark,rot=0,tr=0,vel=0,drag=null,raf=0,last=0,dead=false;
   const has=(list,n)=>list.some(x=>n===x||n.startsWith(x+'_')&&!COL[x]);
@@ -49,6 +49,6 @@ export async function mount(el,{src,focus='kidneys',dark=false,onMove}){
   const up=e=>{if(!drag)return;if(calm||e.timeStamp-drag.t>90)vel=0;vel=Math.max(-2.2,Math.min(2.2,vel));drag=null;cv.style.cursor='grab';go()};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',up);
   cv.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();tr+=e.key==='ArrowLeft'?-.4:.4;go()}});
   const ro=new ResizeObserver(size);ro.observe(el);fade(1);tint();size();
-  return{focus(f){if(f===F)return;F=f;go()},theme(d){if(d!==DK){DK=d;tint()}},turn(a){tr+=a;go()},angle:()=>rot,
+  return{focus(f){if(f===F)return;F=f;go()},theme(d){if(d!==DK){DK=d;tint()}},turn(a){tr+=a;go()},angle:()=>rot,snap(a=0){rot=tr=a;fade(1);draw();return cv.toDataURL('image/png')},
     destroy(){dead=true;ro.disconnect();cancelAnimationFrame(raf);parts.forEach(p=>{p.g.dispose();p.s?.material.dispose()});pm.dispose();r.dispose();r.forceContextLoss?.();cv.remove()}}
 }
