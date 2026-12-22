@@ -4279,16 +4279,29 @@ function fillDates(){
    this, every data fetch was cross-origin and the whole offline layer in sw.js was dead code. */
 async function fetchDataFile(path){
   const bust = "?t=" + Date.now();
-  const r2 = await fetch(path + bust);
-  if(!r2.ok) throw new Error("missing");
-  const j = await r2.json();
-  if(j && j.offline) throw new Error("offline");
-  return j;
+  let file = null, err = null;
+  try{
+    const r2 = await fetch(path + bust);
+    if(!r2.ok) throw new Error("missing");
+    const j = await r2.json();
+    if(j && j.offline) throw new Error("offline");
+    const lm = Date.parse(r2.headers.get("last-modified") || "");
+    file = { json: j, at: isNaN(lm) ? 0 : lm };
+  }catch(e){ err = e; }
+  // live data from the cloud jobs (hub-data.js, docs/HUB_DATA.md): the newer copy wins
+  if(window.DHHub){ try{ return await window.DHHub.pick(path, file); }catch(e){ if(!file) throw err || e; } }
+  if(!file) throw err;
+  return file.json;
 }
 async function fetchDay(kind, date){
   const key = kind+"/"+date;
   if(S.cache[key]) return S.cache[key];
   const j = await decryptEntry(await fetchDataFile(`data/${kind}/${date}.json.enc`), PASS);   // every data file is ciphertext
+  // the cloud morning brief publishes the day's Brain Food / Daily Case / word on its own (data/close/<date>)
+  if(kind === "calendar" && j && window.DHHub && window.__dhFire){
+    try{ const c = await decryptEntry(await window.DHHub.pick(`data/close/${date}.json.enc`, null), PASS);
+      if(c && typeof c === "object") j.close = { ...(j.close || {}), ...c }; }catch(e){}
+  }
   S.cache[key] = j; return j;
 }
 
@@ -5278,6 +5291,7 @@ function keyForSalt(saltB64, pass){
   return p;
 }
 async function decryptEntry(payload, pass){
+  if(payload && payload.v === "pk1" && payload.kid === "hub" && window.DHHub) return window.DHHub.open(payload, pass);
   const key = await keyForSalt(payload.salt, pass);
   const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:b64(payload.iv)}, key, b64(payload.ct));
   return JSON.parse(new TextDecoder().decode(pt));
@@ -16124,6 +16138,7 @@ async function tryUnlock(pass){
   if(!S.holdEnc) S.holdEnc = await fetchDataFile("data/holdings.json.enc");
   const h = await decryptEntry(S.holdEnc, pass);   // throws on wrong passphrase
   HOLDINGS = h; PASS = pass;
+  if(window.DHHub) window.DHHub.unlock(pass).catch(e => console.warn("Daily Hub: hub key not ready", e));
 }
 
 function gateOpen(){ $("#gate").style.display = "none"; boot(); if(typeof mbOnUnlock === "function") mbOnUnlock(); }   // Morning Brief: once per day, on the first open
@@ -16853,7 +16868,7 @@ async function mbLoadNews(){
    passphrase envelope from refresh_inbox.py still opens too. */
 let inboxKeyP = null;
 async function openInbox(env){
-  if(!env || env.v !== "pk1") return decryptEntry(env, PASS);
+  if(!env || env.v !== "pk1" || env.kid === "hub") return decryptEntry(env, PASS);
   if(!inboxKeyP) inboxKeyP = (async () => {
     const kf = await decryptEntry(await fetchDataFile("data/inbox.key.enc"), PASS);
     return crypto.subtle.importKey("pkcs8", b64(kf.pkcs8), {name:"RSA-OAEP", hash:"SHA-256"}, false, ["decrypt"]);
@@ -16984,6 +16999,7 @@ function skyArrive(){
 <script src="budget/ui.js?v=3"></script>
 <script src="reminders/store.js?v=2"></script>
 <script src="reminders/ui.js?v=2"></script>
+<script src="hub-data.js?v=1"></script>
 <script src="sync-core.js?v=1"></script>
 <script type="module">
   // ---- Firebase-backed sync: to-dos, friends, countdown chips, treatment doses (rewritten Oct 10 2026) ----
