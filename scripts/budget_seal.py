@@ -10,6 +10,11 @@ acct: freedom, gold, plat, check, save, venmo, cashapp (or a new id plus "name" 
 a:    dollars, POSITIVE = money out (purchases, payments sent), NEGATIVE = money in (refunds, card payments
       received on a card, deposits). For cards use type "Payment" on card payments. desc: text as printed.
 
+Optional per row, only when you know better than the page: c (category id), k (s spending, i income, t own transfer),
+g (income source, or a note of what kind of line), b (business tag), name (cleaner merchant name).
+Optional top level "extra": {"rule/<merchant-key>":{"c":"medical"}, "bill/<id>":{"n":"Rent","a":245000,"every":"month",
+"on":"2027-01-01","c":"housing","mk":"<merchant-key>"}, "loan/<id>":{"n","bal","at","pay","mk"}} in cents. Never overwrites.
+
 Sealed with the page's public key (data/budget/pub.pem), so only the unlocked site can read it. The page adds each file
 once, skips anything already imported, and works out categories itself. Checks totals before sealing: pass
 "total_out" and "total_in" (dollars, both positive) on a stmt, from the statement's own summary, and it must match.
@@ -48,11 +53,12 @@ def main(src):
     name = f"{datetime.date.today():%Y%m%d}-{uuid.uuid4().hex[:8]}.json.enc"
     json.dump(env, open(os.path.join(here, name), "w"))
     ix = os.path.join(here, "index.json"); d = json.load(open(ix)) if os.path.exists(ix) else {"files": []}
-    d["files"].append(name)
+    d.setdefault("v2", []).append(name)                                             # "files" is read by older cached pages too
     old = f"{datetime.date.today() - datetime.timedelta(days=90):%Y%m%d}"          # picked up long ago: drop from the repo
-    for f in [f for f in d["files"] if re.match(r"\d{8}-", f) and f[:8] < old]:
-        d["files"].remove(f)
-        if os.path.exists(os.path.join(here, f)): os.remove(os.path.join(here, f))
+    for q in ("files", "v2"):
+      for f in [f for f in d.get(q, []) if re.match(r"\d{8}-", f) and f[:8] < old]:
+          d[q].remove(f)
+          if os.path.exists(os.path.join(here, f)): os.remove(os.path.join(here, f))
     json.dump(d, open(ix, "w")); print("sealed", name)
 
 

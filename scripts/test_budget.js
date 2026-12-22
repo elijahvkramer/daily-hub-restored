@@ -29,3 +29,4 @@ t('goals', () => { const g = B.goals[0]; A.equal(g.saved, 150000); A(g.eta > T &
 t('short month and leap day', () => { A.equal(E.dim('2028-02'), 29); A.equal(E.addM('2026-01', -1), '2025-12'); });
 console.log(n + ' checks passed, sample has ' + B.tx.length + ' transactions; uncategorized ' + B.review.length);
 const z = require('zlib').gzipSync(JSON.stringify(S)).length; console.log('sample size gz', z);
+A.equal(E.classify({ desc:'CHASE CREDIT CRD AUTOPAY                    PPD ID: 4760039224', a:212000, type:'ACH_DEBIT' }, 'checking').k, 't');   // Chase abbreviates it CRD

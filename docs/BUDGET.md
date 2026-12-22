@@ -12,3 +12,9 @@ Tests: `node scripts/test_budget.js`. After changing any file bump `?v=` in inde
 - Never store or log full account numbers; `mask()` cuts them.
 
 Adding a statement from a chat: see the top of `scripts/budget_seal.py`. Never commit the plain JSON.
+
+## Bills, loans and richer imports
+- `bill/<id>` {n, a, every, on, c, mk, no, only}: reminders shown in Coming up, Trends and Plan. They never count as spending. `mk` replaces the guessed recurring charge for that merchant.
+- `loan/<id>` {n, bal, at, pay, mk}: balance on a date; imported payments after that date bring it down.
+- `rule/<merchant>` can also hold `n` (nicer name) and `end` (stopped after this date, so no longer shown as recurring).
+- Sealed files may carry per-row overrides and an `extra` block. See the top of `scripts/budget_seal.py`.
