@@ -183,8 +183,8 @@ function build(data, today){
   const tx = [];
   for (const k in data) { if (!k.startsWith('tx/') || !data[k]) continue; const t = data[k], cl = clean(t.m), key = mkey(t.n || cl.n), rule = data['rule/' + key] || {}, n = t.n || rule.n || cl.n, cr = (t.g || '').startsWith('credit:') ? t.g.slice(7) : '';
     let kind = t.uk || rule.k || t.k, why = ''; if (!t.uk && t.p && (p2p[t.p] || []).some(([f, e]) => t.d >= f && t.d <= addD(e, 4))) { kind = 't'; why = 'Counted from your ' + (t.p === 'venmo' ? 'Venmo' : 'Cash App') + ' history instead'; }
-    let c = t.c || cr || rule.c || (t.g === 'people' || t.g === 'fees' || t.g === 'cash' ? t.g : cl.c || t.g) || 'uncat'; if (!cat[c]) c = kind === 's' ? 'uncat' : 'other';
-    tx.push({ key:k, d:t.d, ym:t.d.slice(0, 7), a:t.a, n, mk:key, c:kind === 's' ? c : '', b:t.b !== undefined ? t.b : rule.b || '', k:kind, ac:t.ac, no:t.no || '', raw:t.m, g:t.g || '', why, s:t.s || '', review:kind === 's' && c === 'uncat' || !!t.q && !t.uk && !rule.k, sure:!!(t.c || rule.c) }); }
+    const own = t.c && t.c !== 'uncat' ? t.c : ''; let c = own || cr || rule.c || (t.c ? 'uncat' : t.g === 'people' || t.g === 'fees' || t.g === 'cash' ? t.g : cl.c || t.g) || 'uncat'; if (!cat[c]) c = kind === 's' ? 'uncat' : 'other';
+    tx.push({ key:k, d:t.d, ym:t.d.slice(0, 7), a:t.a, n, mk:key, c:kind === 's' ? c : '', b:t.b !== undefined ? t.b : rule.b || '', k:kind, ac:t.ac, no:t.no || '', raw:t.m, g:t.g || '', why, s:t.s || '', review:kind === 's' && c === 'uncat' || !!t.q && !t.uk && !rule.k, sure:!!(own || rule.c) }); }
   tx.sort((a, b) => b.d.localeCompare(a.d) || a.n.localeCompare(b.n) || a.key.localeCompare(b.key));
   const yms = [...new Set(tx.map(t => t.ym))].sort(), first = tx.length ? tx[tx.length - 1].d : '', last = tx.length ? tx[0].d : '';
   const byYm = {}; tx.forEach(t => (byYm[t.ym] ??= []).push(t));
