@@ -80,7 +80,9 @@ function perkState(p, t){
 }
 function staleTodos(t){
   const snooze = Object.fromEntries(R.list('todo').map(s => [s.id, s]));
-  return R.todos().map(td => {
+  /* a to-do with its own open reminder is covered by that reminder (same rule in scripts/reminders.py radar) */
+  const linked = new Set(R.all().filter(r => r.link && r.link.t === 'todo' && !r.done).map(r => r.link.id));
+  return R.todos().filter(td => !linked.has(td.id)).map(td => {
     const s = snooze[td.id] || {}, born = R.todoBorn(td.id), age = born ? R.daysBetween(born, t) : null;
     const lateDue = td.due && td.due < t;
     const stale = lateDue || (age !== null && age >= (STALE[td.kind] || 21));
@@ -118,7 +120,7 @@ function vRadar(){
   const card = (key, title, icon, body, hint) => body ? `<section class="rm-card rm-sec rm-r-${key}"><header>${svg(icon, 'rm-i hd')}<h2>${title}</h2>${hint ? `<span class="rm-hint">${hint}</span>` : ''}</header><ul class="rm-list">${body}</ul></section>` : '';
   const nudge = (data, icon, title, why, actions, tone = '') => `<li class="rm-nudge ${tone}" ${data}><span class="rm-ndot">${svg(icon, 'rm-i sm')}</span><div class="rm-nb"><span class="rm-t">${esc(title)}</span>${why ? `<span class="rm-n">${esc(why)}</span>` : ''}</div><div class="rm-acts">${actions}</div></li>`;
   const smart = r.smart.map(s => nudge(`data-g="smart" data-id="${esc(s.id)}"`, IC.spark, s.text, s.why,
-    btn('s-done', 'Done', 'on') + btn('s-remind', 'Remind me') + btn('s-later', 'Later') + btn('s-dismiss', 'Not useful', 'ghost'), 'cl')).join('');
+    btn('s-done', 'Done', 'on') + (s.link && s.link.t === 'tx' ? btn('s-budget', 'Open in Budget') : '') + btn('s-remind', 'Remind me') + btn('s-todo', 'Add to to-dos') + btn('s-later', 'Later') + btn('s-dismiss', 'Not useful', 'ghost'), 'cl')).join('');
   const dated = r.dated.map(d => nudge(`data-g="items" data-id="${esc(d.id)}"`, IC.bell, d.text,
     `${d.due < t ? 'Was due ' + lower(dayWord(d.due)) : 'Due today'}${d.time ? ' at ' + timeWord(d.time) : ''}`, btn('done', 'Done', 'on') + btn('edit', 'Edit'), d.due < t ? 'late' : '')).join('');
   const perkTotal = r.perks.reduce((n, x) => n + (+x.p.amount || 0), 0);
@@ -153,6 +155,7 @@ function row(r){
   const meta = [r.due < R.today() && !r.done ? `<b class="rm-late">${esc(dayWord(r.due))}</b>` : esc(dayWord(r.due)), timeWord(r.time)].filter(Boolean).join(' · ');
   const extra = [r.repeat && r.repeat !== 'none' ? `<span class="rm-tag">${svg(IC.rep, 'rm-i sm')}${esc(repWord(r.repeat))}</span>` : '',
     leadWord(r.alerts) ? `<span class="rm-tag">${svg(IC.bell, 'rm-i sm')}${esc(leadWord(r.alerts))}</span>` : '',
+    r.link && r.link.t === 'todo' ? `<span class="rm-tag rm-ln">${svg(IC.todo, 'rm-i sm')}On your to-do list</span>` : r.link && r.link.t === 'bill' ? `<span class="rm-tag rm-ln">${svg(IC.card, 'rm-i sm')}From Budget</span>` :
     r.by === 'claude' ? `<span class="rm-tag rm-cl">${svg(IC.spark, 'rm-i sm')}Added by Claude</span>` : ''].join('');
   return `<li class="rm-row${r.done ? ' is-done' : ''}" data-g="items" data-id="${esc(r.id)}">
     <button type="button" class="rm-chk" data-act="${r.done ? 'undo' : 'done'}" aria-label="${r.done ? 'Mark not done' : 'Mark done'}: ${esc(r.text)}">${svg(IC.tick, 'rm-i tk')}</button>
@@ -235,7 +238,8 @@ function vPerks(){
   const openSum = open.reduce((n, x) => n + (+x.p.amount || 0), 0);
   const item = p => {
     const s = perkState(p, t), off = p.on === false;
-    const state = off ? 'Not tracking' : s.used ? 'Used this period' : s.skip ? 'Skipped this period' : s.left === 0 ? 'Last day' : `${plural(s.left, 'day')} left`;
+    const seen = p.seenOn && p.seenOn[s.key];
+    const state = off ? 'Not tracking' : s.used ? (seen ? `Used, seen on your statement ${new Date(seen + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'Used this period') : s.skip ? 'Skipped this period' : s.left === 0 ? 'Last day' : `${plural(s.left, 'day')} left`;
     return `<li class="rm-pk${off ? ' is-off' : ''}${s.used ? ' is-used' : ''}" data-g="perks" data-id="${esc(p.id)}">
       <div class="rm-rh-top"><span class="rm-amt">${money(p.amount)}</span>
         <div class="rm-nb"><span class="rm-t">${esc(p.name)}</span><span class="rm-n">${esc(PERIOD_WORD[p.period] || p.period)} · ${esc(state)}${p.note ? ' · ' + esc(p.note) : ''}</span></div>
@@ -328,6 +332,9 @@ function act(a, g, id, el){
   if (g === 'smart') {
     const s = R.get(id, 'smart'); if (!s) return; const before = ['smart', s];
     if (a === 's-done') { R.put('smart', { ...s, state: 'done' }); keep(before, 'Nice. Marked done'); }
+    if (a === 's-budget') { if (window.DHLink) window.DHLink.openBudgetTx(s.link.id); return; }
+    if (a === 's-todo') { const api = window.__todosApi; if (!api || !api.isReady()) { toast('The to-do list is still loading. Try again in a moment.'); return; }
+      api.add(s.text, 'urgent', 'personal'); R.put('smart', { ...s, state: 'done' }); keep(before, 'Added to your to-do list'); }
     if (a === 's-later') { R.put('smart', { ...s, state: 'snoozed', snoozeTo: R.addDays(t, 3) }); keep(before, 'Back on Radar in 3 days'); }
     if (a === 's-dismiss') { R.put('smart', { ...s, state: 'dismissed' }); keep(before, 'Got it. Claude will skip ideas like this'); }
     if (a === 's-remind') { U.open = { id: R.genId(), isNew: true, text: s.text, due: s.until && s.until > t ? R.addDays(t, 1) : R.addDays(t, 1), time: '09:00', repeat: 'none', alerts: [0], note: s.why || '', done: false, doneAt: null, by: 'eli', created: Date.now(), sent: [] };

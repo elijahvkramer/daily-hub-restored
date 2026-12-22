@@ -4,6 +4,8 @@ Runs at 7:44 AM, 11:44 AM and 4:44 PM CT. Needs a clone of elijahvkramer/daily-h
 
 ## Every run
 
+0. `python3 scripts/links.py run --json` (ties to-dos that have a due date to reminders, closes the ones whose to-do is
+   finished; see docs/LINKS.md). If `added` has anything, one line in the message: "I set a reminder for <to-do> on <day>".
 1. `python3 scripts/reminders.py check --json`
 2. If `alerts`, `overdue` or `nudges` has anything, write Eli one short message: dated alerts first, then nudges, one line
    each, in plain words, no ids. Overdue one-time reminders: mention each at most once a day (first run of the day only).
@@ -21,6 +23,10 @@ raise and that the fixed reminders don't already cover, each with
         --on <first day to show> --until <last useful day> --source calendar|todo|idea --kind gift|prep|follow-up|renewal|money|home|other
 
 Use a stable key (event id or subject + date, like `cal-<eventid>-gift`) so a later run updates rather than duplicates.
+
+When a calendar event makes an open to-do time-bound (a meeting with someone the to-do names, a deadline it is for),
+tie a reminder to the to-do instead of a new idea: `python3 scripts/links.py remind-todo <to-do id> --due <day before or
+the day> --time 09:00 --why "<one line>"`. It closes on its own when the to-do is finished.
 
 Worth raising: birthdays and anniversaries a week or so out (gift, card, text), double-bookings, an event that needs prep
 or a booking (travel, drill weekends, client meetings, dinners), holidays coming with nothing planned with Brooklyn,

@@ -32,6 +32,7 @@ Checking (what the timed check runs)
       --mark records all of them as told, so the next check skips them. Run it only after the message has gone out.
   radar [--json]          everything the Radar view shows right now, with no limit and nothing marked
   seed                    add the starter rhythms and Eli's Amex credits if they are missing (safe to re-run)
+Links between tabs (to-dos with a due date get a reminder, and so on) live in scripts/links.py.
 """
 import argparse, calendar, datetime as dt, json, random, re, string, sys, time
 import requests
@@ -257,8 +258,11 @@ def radar(rem, todos, t=None, morning=True):
                     "why": f"{since} (you aim for every {st['every']})." + (" " + r["note"] if r.get("note") else "")})
     snooze = rem["todo"]
     stale = []
+    # a to-do with its own open reminder (scripts/links.py, link/hub.js) is already covered by that reminder's alerts
+    linked = {(r.get("link") or {}).get("id") for r in live(rem["items"]) if (r.get("link") or {}).get("t") == "todo" and not r.get("done")}
     for td in todos:
         born = todo_born(td["id"]); s = snooze.get(td["id"]) or {}
+        if td["id"] in linked: continue
         if s.get("snoozeTo") and D(s["snoozeTo"]) > t: continue
         late_due = td.get("due") and D(td["due"]) < t
         age = (t - born).days if born else None

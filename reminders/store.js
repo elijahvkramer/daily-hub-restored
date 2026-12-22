@@ -9,7 +9,7 @@
 const LS = 'dh-rem-v2', KEEP = 60 * 864e5;
 const GROUPS = ['items', 'rhythms', 'perks', 'smart', 'todo'];
 const empty = () => Object.fromEntries(GROUPS.map(g => [g, {}]));
-let server = empty(), pending = empty(), todos = [], fire = null, unsub = null, busy = false, again = false, timer = 0, status = 'idle', seen = false;
+let server = empty(), pending = empty(), todos = [], fire = null, unsub = null, busy = false, again = false, timer = 0, status = 'idle', seen = false, confirmed = false;
 const subs = new Set();
 try {
   const j = JSON.parse(localStorage.getItem(LS) || 'null');
@@ -42,7 +42,9 @@ function onServer(r, items){
 function attach(){
   fire = window.__dhFire || fire; if (!fire || unsub) return;
   const ref = fire.F.doc(fire.db, 'todos', 'main');
-  unsub = fire.F.onSnapshot(ref, snap => { if (!snap.exists()) return; const d = snap.data(); onServer(d.reminders, d.items); },
+  /* metadata changes too, so we hear when a copy from this device's cache is confirmed by the server (link/hub.js
+     only acts on a confirmed copy: a stale cached to-do list must never close a reminder) */
+  unsub = fire.F.onSnapshot(ref, { includeMetadataChanges: true }, snap => { if (!snap.exists()) return; confirmed = !snap.metadata.fromCache; const d = snap.data(); onServer(d.reminders, d.items); },
     err => { console.error('Reminders: listener', err); setStatus('device'); });
   queue(100);
 }
@@ -133,6 +135,8 @@ window.DHRem = {
   genId, today, addDays, daysBetween, advance, period, todoBorn,
   remove: (id, g = 'items') => { const r = view(g)[id]; if (r) put(g, { ...r, deleted: true }); },
   status: () => status, loaded: () => seen || Object.keys(server.items).length > 0,
+  /* every entry of a group, deleted ones included (link/hub.js needs to see what he deleted) */
+  raw: g => clone(view(g)), synced: () => confirmed,
   on: f => { subs.add(f); return () => subs.delete(f); }
 };
 })();

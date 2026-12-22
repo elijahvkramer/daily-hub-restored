@@ -31,6 +31,8 @@ Period keys: `2026-12`, `2026-Q4`, `2026-H2`, `2026`. Amex credits all reset on 
 - To-do: urgent after 7 days, chill after 21, or past its own due date; at most one per check, before noon, each at most weekly.
 - `check` sends at most 3 nudges per run on top of the dated alerts.
 
+Links to the other tabs (to-dos with a due date, Budget bills, odd charges, Amex credit lines): docs/LINKS.md.
+
 Files: `reminders/store.js` (sync; its own listener on todos/main via `window.__dhFire`), `reminders/ui.js` (Radar,
 Reminders, Rhythms and Credits views), `reminders/reminders.css`. After changing any of them bump `?v=` in index.html
 and sw.js, and `VERSION` in sw.js.

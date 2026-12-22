@@ -67,6 +67,7 @@ html[data-mode=dark] .rm-in{color-scheme:dark}.rm-in option{background:var(--mod
 .rm-tags{display:inline-flex;flex-wrap:wrap;gap:6px}
 .rm-tag{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .rm-tag.rm-cl{color:var(--cl);background:color-mix(in srgb,var(--cl) 13%,transparent)}
+.rm-tag.rm-ln{color:var(--gold);background:color-mix(in srgb,var(--gold) 13%,transparent)}
 .rm-n{font-size:13.5px;color:var(--muted)}
 .rm-empty{display:grid;justify-items:center;text-align:center;gap:8px;padding:34px 22px;color:var(--muted)}.rm-empty h2{font:600 19px var(--dh-font);color:var(--ink)}.rm-empty .rm-i{color:var(--accent)}
 
