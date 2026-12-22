@@ -46,7 +46,7 @@ export async function mount(el,{src,focus='kidneys',dark=false,onMove}){
   const cv=r.domElement;cv.tabIndex=0;cv.setAttribute('role','img');cv.setAttribute('aria-label','Body. Drag, or use the left and right arrow keys, to turn it.');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;border-radius:inherit';el.prepend(cv);
   cv.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();vel=0;tr=rot;drag={x:e.clientX,t:e.timeStamp};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';go()});
   cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=(e.clientX-drag.x)*.0105,dt=Math.max(1,e.timeStamp-drag.t)/1000;tr+=dx;vel=vel*.6+(dx/dt)*.4;drag={x:e.clientX,t:e.timeStamp};go()});
-  const up=e=>{if(!drag)return;if(calm||e.timeStamp-drag.t>90)vel=0;vel=Math.max(-7,Math.min(7,vel));drag=null;cv.style.cursor='grab';go()};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',up);
+  const up=e=>{if(!drag)return;if(calm||e.timeStamp-drag.t>90)vel=0;vel=Math.max(-2.2,Math.min(2.2,vel));drag=null;cv.style.cursor='grab';go()};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',up);
   cv.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();tr+=e.key==='ArrowLeft'?-.4:.4;go()}});
   const ro=new ResizeObserver(size);ro.observe(el);fade(1);tint();size();
   return{focus(f){if(f===F)return;F=f;go()},theme(d){if(d!==DK){DK=d;tint()}},turn(a){tr+=a;go()},angle:()=>rot,
