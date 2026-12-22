@@ -107,5 +107,9 @@
   async function stamp(path){ try{ const h = (await load())[keyOf(path)]; return h ? h.at : null; }catch(e){ return null; } }
 
   window.DHHub = { pick, open, unlock, stamp, refresh(){ snapAt = 0; } };
+  // the page may have unlocked before this file loaded (saved passphrase): make or load the key now
+  const curPass = () => { try{ return (typeof PASS !== "undefined" && PASS) || null; }catch(e){ return null; } };
+  if(curPass()) unlock(curPass()).catch(() => {});
+  window.addEventListener("dh-fire", () => { if(curPass()) unlock(curPass()).catch(() => {}); });
   document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") snapAt = 0; });
 })();
