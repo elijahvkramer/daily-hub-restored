@@ -2,7 +2,7 @@
    Everything under data/ is AES-GCM ciphertext, so caching it locally leaks nothing:
    without the passphrase the cache is noise. The app shell is cached so the Hub opens
    instantly and still works with no signal, showing the last editions it saw. */
-const VERSION = "dh-2026-12-18a";
+const VERSION = "dh-2026-12-22a";
 const SHELL_CACHE = "shell-" + VERSION;
 const DATA_CACHE  = "data-v2";        // survives shell upgrades
 const IMG_CACHE   = "img-v1";
@@ -11,7 +11,8 @@ const LIB_CACHE   = "lib-v1";        // Firebase SDK: versioned URLs never chang
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.svg",
-  "./sync-core.js?v=1", "./app-shell.js?v=1"
+  "./sync-core.js?v=1", "./app-shell.js?v=1",
+  "./budget/budget.css?v=1", "./budget/store.js?v=1", "./budget/engine.js?v=1", "./budget/demo.js?v=1", "./budget/ui.js?v=1"
 ];
 
 self.addEventListener("install", e => {
