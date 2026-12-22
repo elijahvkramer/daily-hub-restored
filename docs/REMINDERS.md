@@ -1,32 +1,43 @@
 # Reminders tab
 
-Eli and Claude share one list. Firestore doc `todos/main`, field `reminders` = `{ v:1, items:{ <id>: reminder } }`
-(the security rules allow only `todos/main` and `friends/main`). Plain, not encrypted, so a Claude session can read it.
+Eli and Claude share one record. Firestore doc `todos/main`, field `reminders` (the security rules allow only
+`todos/main` and `friends/main`). Plain, not encrypted, so a Claude session can read it. Anyone holding the public web
+key can read it too, like the to-do list, so keep health details, addresses and account numbers out of it.
 
-reminder = `{ id, text, due:"YYYY-MM-DD", time:"HH:MM" or "", repeat:none|daily|weekly|monthly|yearly,
-alerts:[days before due, 0 = on the day], note, done, doneAt, by:eli|claude, created, updated (ms), sent:["<due>@<days>"] }`
+    { v:2,
+      items:   { <id>: { id, text, due:"YYYY-MM-DD", time:"HH:MM"|"", repeat:none|daily|weekly|monthly|yearly,
+                         alerts:[days before, 0 = on the day], note, done, doneAt, by:eli|claude, created, updated, sent:["<due>@<days>"] } },
+      rhythms: { <id>: { id, text, every:<days>, cat:love|home|car|dog|health|money|work|other, last:"YYYY-MM-DD",
+                         guess:true if `last` was never logged, on, note, snoozeTo, nudged:["YYYY-MM-DD"], updated } },
+      perks:   { <id>: { id, card, name, amount, period:monthly|quarterly|semiannual|annual, on, note,
+                         used:{ <periodKey>:true }, skip:{ <periodKey>:true }, nudged:["<periodKey>@end"], updated } },
+      smart:   { s_<key>: { id, text, why, on:"YYYY-MM-DD", until:"YYYY-MM-DD"|"", source:calendar|email|todo|idea,
+                         kind:gift|prep|follow-up|renewal|money|home|other, state:new|snoozed|done|dismissed, snoozeTo, sentAt, by, updated } },
+      todo:    { <to-do id>: { id, snoozeTo, nudged:["YYYY-MM-DD"], updated } } }
 
-- Each reminder is its own field; the newest `updated` wins. `sent` is merged, never dropped. Deleting leaves
-  `{ deleted:true }` for 60 days (the page clears it), so an old copy can't bring a reminder back.
-- Checking off a repeating reminder moves `due` to its next date (past today if it fell behind), it never stays done.
-- Times are US Central. An alert with no time goes off at 8:00 AM.
+Period keys: `2026-12`, `2026-Q4`, `2026-H2`, `2026`. Amex credits all reset on the calendar.
 
-Files: `reminders/store.js` (sync, its own listener on todos/main via `window.__dhFire`), `reminders/ui.js` (screen),
-`reminders/reminders.css`. After changing any of them bump `?v=` in index.html and sw.js, and `VERSION` in sw.js.
+- Each entry is its own field (`reminders.<group>.<id>`); the newest `updated` wins; `sent` and `nudged` are merged.
+  Deleting leaves `{ deleted:true }` for 60 days (the page clears it, and done or dismissed suggestions too).
+- Checking off a repeating dated reminder moves `due` to its next date. A to-do's age comes from its id (base-36 time).
+- Times are US Central. A dated alert with no time goes off at 8:00 AM.
+
+## Radar rules (reminders/ui.js `radar()` and scripts/reminders.py `radar()` must stay the same)
+
+- Rhythm: shows from 15% of its interval before due; nudges once due, then at most every 3 days until logged or snoozed.
+- Credit: shows when not used or skipped and the period ends within 7 / 21 / 30 / 45 days (monthly / quarterly / half / year);
+  one nudge per period at 4 / 10 / 21 / 30 days left. Credits lapsing together go out as one nudge.
+- Suggestion: shows from `on` until `until`; nudges once.
+- To-do: urgent after 7 days, chill after 21, or past its own due date; at most one per check, before noon, each at most weekly.
+- `check` sends at most 3 nudges per run on top of the dated alerts.
+
+Files: `reminders/store.js` (sync; its own listener on todos/main via `window.__dhFire`), `reminders/ui.js` (Radar,
+Reminders, Rhythms and Credits views), `reminders/reminders.css`. After changing any of them bump `?v=` in index.html
+and sw.js, and `VERSION` in sw.js.
 
 ## From a Claude session (any device, no GitHub step)
 
-`pip install requests`, then from the repo:
-
-    python3 scripts/reminders.py add "Book date night" --due 2026-12-26 --time 17:00 [--repeat weekly] [--alerts 3,1,0] [--note "..."]
-    python3 scripts/reminders.py list [--all] [--json]
-    python3 scripts/reminders.py edit <id> --due 2027-01-02
-    python3 scripts/reminders.py done <id>     |  undo <id>  |  remove <id>
-    python3 scripts/reminders.py check --json            # what to tell Eli now
-    python3 scripts/reminders.py check --mark            # same, and records them as sent
-
-`check` returns each reminder whose alert time has come and that Eli hasn't been told about (only the newest
-alert per reminder, alerts older than 3 days are skipped), plus one-time reminders past due and not done.
-Run `--mark` only after the message has gone out, or call `mark-sent <id> <key...>` with the `keys` it printed.
+`pip install requests`, then from the repo run `python3 scripts/reminders.py --help` (the docstring lists every command).
+The timed check and the smart pass are in docs/REMINDERS-ROUTINE.md.
 
 Never put reminders in a repo queue or a GitHub Actions job: that is what got the old repo disabled (AUDIT.md).
