@@ -8,8 +8,8 @@
    ever lives in the cloud. The private key is in todos/hubkey, locked with the site passphrase;
    this page makes the key pair the first time it is unlocked.
 
-   fetchDataFile() asks DHHub.pick(path, fileResult): whichever copy is newer wins, so the old Mac
-   jobs and the cloud jobs can run side by side and either can stop without the site going stale. */
+   fetchDataFile() asks DHHub.pick(path, fileResult): the hub copy wins when there is one, else the
+   GitHub copy. So moving a job to the hub is just: start publishing there. */
 (function(){
   const DOCS = ["hub", "hubhist"];
   const keyOf = p => p.replace(/[^A-Za-z0-9]/g, "_");
@@ -56,9 +56,11 @@
     try{ hub = (await load())[keyOf(path)] || null; }catch(e){}
     let hj = null; try{ hj = hub ? JSON.parse(hub.env) : null; }catch(e){}
     if(path === "data/manifest.json") return mergeManifest(file && file.json, hj);
-    if(!hj) { if(file) return file.json; throw new Error("missing"); }
-    if(!file || !file.at || (hub.at && Date.parse(hub.at) >= file.at)) return hj;
-    return file.json;
+    // the hub copy wins whenever it exists: GitHub Pages stamps every file with the last deploy time,
+    // so a file's date says nothing about its data. Only jobs that run reliably publish to the hub.
+    if(hj) return hj;
+    if(file) return file.json;
+    throw new Error("missing");
   }
 
   const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));

@@ -9,6 +9,8 @@ they need no passphrase.
   python3 scripts/hub_lib.py put <site path> <plain.json> [--plain]   seal (or store as is) and publish
   python3 scripts/hub_lib.py manifest <kind> <YYYY-MM-DD>             add a date to the hub manifest
   python3 scripts/hub_lib.py status                                    list what the hub holds and when
+  python3 scripts/hub_lib.py publish-dir <repo> <state.json>           publish every data file that changed since
+                                                                       the last run, as is (for the Mac's hourly job)
 
 <site path> is the path the page asks for, e.g. data/market/2026-12-23.json.enc or data/inbox.json.enc.
 put deletes the plain file after sealing unless --keep is given.
@@ -86,12 +88,65 @@ def put_env(path, env):
     return back["at"]
 
 
+KEEP_DAYS = 10
+_DATED = __import__("re").compile(r"^data_(calendar|news|market|crossword|close)_(\d{4})_(\d\d)_(\d\d)_json_enc$")
+
+
+def prune(doc="hub"):
+    """Drop dated editions older than KEEP_DAYS so the doc stays far below Firestore's 1 MiB limit."""
+    cut = (datetime.date.today() - datetime.timedelta(days=KEEP_DAYS)).isoformat()
+    old = [k for k in _read(doc) if (m := _DATED.match(k)) and f"{m[2]}-{m[3]}-{m[4]}" < cut]
+    if old:
+        params = [("updateMask.fieldPaths", f"files.{k}") for k in old]
+        requests.patch(BASE + doc, headers=_h(), timeout=30, params=params, json={"fields": {}}).raise_for_status()
+    return len(old)
+
+
 def add_manifest(kind, date):
     cur = _read("hub").get(key_of("data/manifest.json"))
     m = json.loads(cur["env"]) if cur else {}
     m[kind] = sorted(set(m.get(kind, [])) | {date}, reverse=True)[:60]
     m["updated"] = now_iso()
     return put_env("data/manifest.json", m)
+
+
+def merge_manifest(local):
+    cur = _read("hub").get(key_of("data/manifest.json"))
+    m = json.loads(cur["env"]) if cur else {}
+    for k, v in local.items():
+        if isinstance(v, list):
+            m[k] = sorted(set(m.get(k, [])) | set(v), reverse=True)[:60]
+    m["updated"] = now_iso()
+    return put_env("data/manifest.json", m)
+
+
+def publish_dir(repo, state_path):
+    """Publish changed data files (already encrypted, passphrase or pk1) exactly as they are."""
+    import glob, hashlib
+    state = json.load(open(state_path)) if os.path.exists(state_path) else {}
+    n = 0
+    for f in sorted(glob.glob(os.path.join(repo, "data", "**", "*.json.enc"), recursive=True)):
+        rel = os.path.relpath(f, repo).replace(os.sep, "/")
+        if rel.startswith("data/todo-queue/") or rel.startswith("data/budget/"):
+            continue
+        raw = open(f, "rb").read()
+        h = hashlib.sha256(raw).hexdigest()
+        if state.get(rel) == h:
+            continue
+        m = _DATED.match(key_of(rel))
+        if m and f"{m[2]}-{m[3]}-{m[4]}" < (datetime.date.today() - datetime.timedelta(days=KEEP_DAYS)).isoformat():
+            continue
+        put_env(rel, json.loads(raw))
+        state[rel] = h; n += 1
+    man = os.path.join(repo, "data", "manifest.json")
+    if os.path.exists(man):
+        h = hashlib.sha256(open(man, "rb").read()).hexdigest()
+        if state.get("data/manifest.json") != h:
+            merge_manifest(json.load(open(man))); state["data/manifest.json"] = h
+    json.dump(state, open(state_path, "w"), indent=1)
+    if n:
+        prune()
+    return n
 
 
 def main(a):
@@ -104,6 +159,8 @@ def main(a):
         print(f"published {path} at {at}")
     elif a[:1] == ["manifest"] and len(a) == 3:
         print("manifest updated at", add_manifest(a[1], a[2]))
+    elif a[:1] == ["publish-dir"] and len(a) == 3:
+        print(f"published {publish_dir(a[1], a[2])} changed file(s) to the hub")
     elif a[:1] == ["status"]:
         for d in ("hub", "hubhist"):
             for k, v in sorted(_read(d).items()):

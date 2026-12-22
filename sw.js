@@ -2,7 +2,7 @@
    Everything under data/ is AES-GCM ciphertext, so caching it locally leaks nothing:
    without the passphrase the cache is noise. The app shell is cached so the Hub opens
    instantly and still works with no signal, showing the last editions it saw. */
-const VERSION = "dh-2026-12-22e-link2";
+const VERSION = "dh-2026-12-22e-link2-hub3";
 const SHELL_CACHE = "shell-" + VERSION;
 const DATA_CACHE  = "data-v2";        // survives shell upgrades
 const IMG_CACHE   = "img-v1";
@@ -13,7 +13,7 @@ const SHELL = [
   "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.svg",
   "./sync-core.js?v=1", "./app-shell.js?v=1",
   "./budget/budget.css?v=2", "./budget/store.js?v=2", "./budget/engine.js?v=3", "./budget/demo.js?v=2", "./budget/ui.js?v=3",
-  "./reminders/reminders.css?v=3", "./reminders/store.js?v=3", "./reminders/ui.js?v=3", "./link/hub.js?v=1", "./link/find.js?v=1", "./link/link.css?v=1", "./hub-data.js?v=2"
+  "./reminders/reminders.css?v=3", "./reminders/store.js?v=3", "./reminders/ui.js?v=3", "./link/hub.js?v=1", "./link/find.js?v=1", "./link/link.css?v=1", "./hub-data.js?v=3"
 ];
 
 self.addEventListener("install", e => {

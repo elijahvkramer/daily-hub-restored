@@ -4289,7 +4289,7 @@ async function fetchDataFile(path){
     const lm = Date.parse(r2.headers.get("last-modified") || "");
     file = { json: j, at: isNaN(lm) ? 0 : lm };
   }catch(e){ err = e; }
-  // live data from the cloud jobs (hub-data.js, docs/HUB_DATA.md): the newer copy wins
+  // live data from the cloud jobs (hub-data.js, docs/HUB_DATA.md): the hub copy wins when there is one
   if(window.DHHub){ try{ return await window.DHHub.pick(path, file); }catch(e){ if(!file) throw err || e; } }
   if(!file) throw err;
   return file.json;
@@ -17002,7 +17002,7 @@ function skyArrive(){
 <script src="reminders/ui.js?v=3"></script>
 <script src="link/hub.js?v=1"></script>
 <script src="link/find.js?v=1"></script>
-<script src="hub-data.js?v=2"></script>
+<script src="hub-data.js?v=3"></script>
 <script src="sync-core.js?v=1"></script>
 <script type="module">
   // ---- Firebase-backed sync: to-dos, friends, countdown chips, treatment doses (rewritten Oct 10 2026) ----

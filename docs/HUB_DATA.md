@@ -25,8 +25,8 @@ The security rules allow any document under `todos/` and `friends/`; nothing els
 
 ## How the page reads it
 
-`fetchDataFile(path)` in index.html asks `DHHub.pick()` (hub-data.js): whichever of the GitHub copy and the
-hub copy is newer wins. `decryptEntry()` opens `pk1`/`hub` envelopes with the hub private key. So a tab that
+`fetchDataFile(path)` in index.html asks `DHHub.pick()` (hub-data.js): the hub copy wins whenever it exists,
+else the GitHub copy. Only publish a path to the hub from a job that keeps it fresh. `decryptEntry()` opens `pk1`/`hub` envelopes with the hub private key. So a tab that
 loads data through `fetchDataFile` + `decryptEntry` gets cloud data for free.
 
 New shared data for tabs: put user-edited records in `todos/main` or `friends/main` (as Reminders and Budget do),
