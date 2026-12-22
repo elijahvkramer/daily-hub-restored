@@ -46,6 +46,7 @@
 
 <!-- installable app (Add to Home Screen on iOS) -->
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="health/health.css?v=1">
 <meta name="theme-color" content="#F4F6FB">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2119,6 +2120,7 @@
     html.glass .tab-ic[data-ic="folio"]{--ic:calc(var(--h) + 196)}
     html.glass .tab-ic[data-ic="wx"]{--ic:calc(var(--h) + 42)}
     html.glass .tab-ic[data-ic="friends"]{--ic:calc(var(--h) + 264)}
+    html.glass .tab-ic[data-ic="health"]{--ic:calc(var(--h) + 140)}
     html.glass .tab-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     html.glass .tab-sub{font-size:14px;font-weight:700;color:var(--ink)}
     html.glass .tab-sub-v{display:block;font-size:10.5px;font-weight:900;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.02em}
@@ -3943,6 +3945,7 @@ html.sky :is(.ti-note-label){text-transform:none;letter-spacing:-.003em;font-siz
       <span class="tab-rule" aria-hidden="true"></span>
       <button class="tab tab-sub" data-go="portfolio"><span class="tab-ic" data-ic="folio"><svg viewBox="0 0 24 24"><path d="M3 17.5l5.2-5.6 3.6 3 4-4.8L21 6.5"/><path d="M16.4 6.3H21v4.6"/><path d="M3 20.8h18"/></svg></span><span class="tab-l">Portfolio</span><span class="tab-sub-v" id="navFolio"></span></button>
       <button class="tab tab-sub" data-go="weather"><span class="tab-ic" data-ic="wx"><svg viewBox="0 0 24 24"><circle cx="8.4" cy="8.2" r="3.1"/><path d="M8.4 2.6v1.6M8.4 12.2v1M2.8 8.2h1.6M12.4 8.2h1M4.5 4.3l1.1 1.1M11.2 11l.7.7M12.3 4.3l-1.1 1.1"/><path d="M8 20.4h9.1a3.4 3.4 0 0 0 .3-6.8 4.7 4.7 0 0 0-9-1.1A3.5 3.5 0 0 0 8 20.4z"/></svg></span><span class="tab-l">Weather</span><span class="tab-sub-v" id="navWx"></span></button>
+      <button class="tab tab-sub" data-go="health"><span class="tab-ic" data-ic="health"><svg viewBox="0 0 24 24"><path d="M12 20C6 15.5 3.5 12.5 3.5 9A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 2c0 3.5-2.5 6.5-8.5 11z"/><path d="M6.5 12h3l1.5-2.5 2 4.5 1.5-2h3"/></svg></span><span class="tab-l">Health</span><span class="tab-sub-v" id="navHealth"></span></button>
       <button class="tab tab-sub" data-go="friends"><span class="tab-ic" data-ic="friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 20.2c0-3.4 2.8-5.7 6.2-5.7s6.2 2.3 6.2 5.7"/><circle cx="17.4" cy="9.3" r="2.5"/><path d="M17 14.7c2.4.2 4.2 2.1 4.2 4.6"/></svg></span><span class="tab-l">Friends</span><span class="tab-sub-v" id="navFriends"></span></button>
     </div>
     <div class="top-right">
@@ -3968,6 +3971,10 @@ html.sky :is(.ti-note-label){text-transform:none;letter-spacing:-.003em;font-siz
     <svg viewBox="0 0 24 24"><path d="M4 5h13a1 1 0 0 1 1 1v12a2 2 0 0 0 2 2H5a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1z"/><path d="M18 8h2a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12.5h7M7 16h4"/></svg>
     News<span class="tb-dot"></span>
   </button>
+  <button data-tab="health" role="tab" aria-label="Health">
+    <svg viewBox="0 0 24 24"><path d="M12 20C6 15.5 3.5 12.5 3.5 9A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 2c0 3.5-2.5 6.5-8.5 11z"/><path d="M6.5 12h3l1.5-2.5 2 4.5 1.5-2h3"/></svg>
+    Health<span class="tb-dot"></span>
+  </button>
   <button data-tab="quiz" role="tab" aria-label="Games">
     <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M13 7h8M17 3v8M3 17h8M7 13v8"/></svg>
     Games<span class="tb-dot"></span>
@@ -3992,6 +3999,7 @@ html.sky :is(.ti-note-label){text-transform:none;letter-spacing:-.003em;font-siz
   <section class="panel" id="panel-portfolio"><div class="spinner"></div></section>
   <section class="panel" id="panel-quiz"><div class="spinner"></div></section>
   <section class="panel" id="panel-friends"><div class="spinner"></div></section>
+  <section class="panel" id="panel-health"><div class="spinner"></div></section>
   <section class="panel" id="panel-weather"><div class="spinner"></div></section>
 </main>
 
@@ -4026,7 +4034,7 @@ const todayCT = () => new Date().toLocaleDateString("en-CA", { timeZone: "Americ
 const esc = t => String(t??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtPct = v => (v>0?"+":v<0?"−":"") + Math.abs(v).toFixed(2) + "%";
 const cls = v => v>0?"up":v<0?"down":"neutral";
-const NICE = { market:"Daily Market Brief · Day Close", news:"Daily News Briefing", calendar:"Home · Your Daily Briefing", portfolio:"Portfolio · Fidelity Holdings", quiz:"Games · Quick Launchers", friends:"Friends", weather:"Weather · Franklin, TN" };
+const NICE = { market:"Daily Market Brief · Day Close", news:"Daily News Briefing", calendar:"Home · Your Daily Briefing", portfolio:"Portfolio · Fidelity Holdings", quiz:"Games · Quick Launchers", friends:"Friends", weather:"Weather · Franklin, TN", health:"Health" };
 
 function niceDate(d){
   const dt = new Date(d+"T12:00:00");
@@ -4118,7 +4126,7 @@ async function boot(){
     $("#footUpdated").textContent = S.manifest.updated ? "Last update " + new Date(S.manifest.updated).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) + " CT" : "";
     let savedTab = localStorage.getItem("dh-tab");
     if(savedTab === "market" || savedTab === "portfolio") savedTab = null;   // no longer top-level tabs
-    if(savedTab && ["news","calendar","quiz"].includes(savedTab)) S.tab = savedTab;
+    if(savedTab && ["news","calendar","quiz","health"].includes(savedTab)) S.tab = savedTab;
     markTab(S.tab);
     document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id==="panel-"+S.tab));
     fillDates(); await show();
@@ -4198,6 +4206,7 @@ document.querySelectorAll(".tab[data-go]").forEach(b =>
     if(b.dataset.go === "portfolio") goPortfolio();
     else if(b.dataset.go === "weather") goWeather();
     else if(b.dataset.go === "friends") switchTab("friends");
+    else if(b.dataset.go === "health") switchTab("health");
   }));
 $("#dateSelect").addEventListener("change", async e => { S.date[S.tab] = e.target.value; await show(); });
 
@@ -4237,7 +4246,7 @@ function goFriends(){
 
 function fillDates(){
   const sel = $("#dateSelect"); sel.innerHTML = "";
-  if(S.tab === "portfolio" || S.tab === "quiz" || S.tab === "friends" || S.tab === "weather"){ sel.style.visibility = "hidden"; return; }
+  if(S.tab === "portfolio" || S.tab === "quiz" || S.tab === "friends" || S.tab === "weather" || S.tab === "health"){ sel.style.visibility = "hidden"; return; }
   (S.manifest[S.tab]||[]).forEach(d => {
     const o = document.createElement("option"); o.value = d; o.textContent = shortDate(d);
     if(d === S.date[S.tab]) o.selected = true; sel.appendChild(o);
@@ -4287,6 +4296,8 @@ async function show(){
   const heroEl = document.querySelector(".hero");
   if(heroEl) heroEl.style.display = (kind==="news" || kind==="quiz") ? "none" : "block";
   $("#heroEyebrow").textContent = NICE[kind];
+  if(kind === "health" && window.renderHealth){ $("#staleNote").style.display = "none"; if(heroEl) heroEl.style.display = "none"; renderHealth(panel); return; }
+  if(window.leaveHealth) leaveHealth();
   if(kind === "portfolio"){ $("#staleNote").style.display = "none"; renderPortfolio(); return; }
   if(kind === "quiz"){ $("#staleNote").style.display = "none"; renderGamesTab(); return; }
   if(kind === "friends"){ $("#staleNote").style.display = "none"; renderFriendsBody(); return; }
@@ -16920,6 +16931,10 @@ function skyArrive(){
   if(b) b.addEventListener("click", () => { if(typeof PASS !== "undefined" && PASS) mbOpen(); });
 })();
 </script>
+<script src="health/store.js?v=1"></script>
+<script src="health/brain.js?v=1"></script>
+<script src="health/ai.js?v=1"></script>
+<script src="health/ui.js?v=1"></script>
 <script src="sync-core.js?v=1"></script>
 <script type="module">
   // ---- Firebase-backed sync: to-dos, friends, countdown chips, treatment doses (rewritten Oct 10 2026) ----
@@ -17261,6 +17276,8 @@ function skyArrive(){
           return;
         }
         const data = snap.data() || {};
+        // the Health tab keeps its encrypted record beside the friends list; hand it over and keep it out of the friends copy
+        if(name === "friends"){ if(data.health){ window.__dhHealthRemote = data.health; delete data.health; window.dispatchEvent(new Event("dh-health-remote")); } }
         if(!fromCache) selfHeal(name, data);
         server[name] = data;
         writeMirror(name, data);
@@ -17285,6 +17302,8 @@ function skyArrive(){
         return;
       }
       if(!unsub) unsub = [listen("todos"), listen("friends")];
+      window.__dhFire = { F, db, ref: refs.friends, user: () => user };
+      window.dispatchEvent(new Event("dh-fire"));
       kickAll();
     });
     // offline at launch: sign-in waits for the network
