@@ -46,7 +46,7 @@
 
 <!-- installable app (Add to Home Screen on iOS) -->
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="health/health.css?v=2">
+<link rel="stylesheet" href="health/health.css?v=3">
 <meta name="theme-color" content="#F4F6FB">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16388,12 +16388,33 @@ async function mbWait(test, ms){
 /* ---- entry points ---- */
 function mbOnUnlock(){
   let seen = null; try{ seen = localStorage.getItem(MB_KEY); }catch(e){}
-  if(/[?&]brief=1\b/.test(location.search) || seen !== todayCT()) mbOpen();
+  if(/[?&]brief=1\b/.test(location.search) || seen !== mbDay()) mbOpen();
 }
+/* The brief's day starts at 4 AM, so a look at the site after midnight does not use up the morning greeting. */
+const mbDay = () => new Date(Date.now() - 4*36e5).toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+/* A tab or installed app left open overnight never goes through unlock again. Check for a new day whenever
+   the page is looked at, and once a minute while it is on screen. */
+let mbBusy = false;
+async function mbDaily(){
+  if(mbBusy || document.hidden || typeof PASS === "undefined" || !PASS || !S.manifest) return;
+  if($("#gate").style.display !== "none") return;
+  let seen = null; try{ seen = localStorage.getItem(MB_KEY); }catch(e){}
+  const root = document.getElementById("mb"), open = root && root.classList.contains("on");
+  if(seen === mbDay() || (open && MB.day === mbDay())) return;
+  const a = document.activeElement;   // never cover something being typed or an open window
+  if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value && document.hasFocus() && !MB.away) return;
+  if([...document.querySelectorAll(".modal-overlay, [aria-modal='true']")].some(el => el.getClientRects().length)) return;
+  mbBusy = true;
+  try{ await Promise.race([refreshManifestIfStale(true), new Promise(r => setTimeout(r, 2500))]); }catch(e){}
+  mbBusy = false; MB.away = false; mbOpen();
+}
+document.addEventListener("visibilitychange", () => { if(document.hidden) MB.away = true; else mbDaily(); });
+window.addEventListener("pageshow", () => mbDaily()); window.addEventListener("focus", () => mbDaily());
+setInterval(mbDaily, 60000);
 function mbOpen(){
   let root = document.getElementById("mb");
   if(!root){ root = document.createElement("div"); root.id = "mb"; root.setAttribute("role","dialog"); root.setAttribute("aria-label","Morning brief"); document.body.appendChild(root); }
-  MB.timers.forEach(clearTimeout); MB.timers = []; cancelAnimationFrame(MB.raf); clearInterval(MB.tick); MB.stage = 0;
+  MB.timers.forEach(clearTimeout); MB.timers = []; cancelAnimationFrame(MB.raf); clearInterval(MB.tick); MB.stage = 0; MB.day = mbDay();
   const now = mbNowMin(), hr = Math.floor(now/60);
   const greet = hr < 12 ? "Good morning, Eli" : hr < 18 ? "Good afternoon, Eli" : "Good evening, Eli";
   const dateTxt = new Date().toLocaleDateString("en-US",{timeZone:"America/Chicago",weekday:"long",month:"long",day:"numeric"});
@@ -16448,7 +16469,7 @@ function mbKey(e){
 }
 function mbClose(after){
   const root = document.getElementById("mb"); if(!root || !root.classList.contains("on") || root.classList.contains("closing")) return;
-  try{ localStorage.setItem(MB_KEY, todayCT()); }catch(e){}
+  try{ localStorage.setItem(MB_KEY, mbDay()); }catch(e){}
   document.removeEventListener("keydown", mbKey);
   MB.timers.forEach(clearTimeout); MB.timers = []; cancelAnimationFrame(MB.raf); clearInterval(MB.tick);
   const finish = () => { root.classList.remove("on","closing","solo","s1","s2"); root.innerHTML = ""; MB.stage = 0; root.scrollTop = 0; };
@@ -16931,10 +16952,10 @@ function skyArrive(){
   if(b) b.addEventListener("click", () => { if(typeof PASS !== "undefined" && PASS) mbOpen(); });
 })();
 </script>
-<script src="health/store.js?v=2"></script>
-<script src="health/brain.js?v=2"></script>
-<script src="health/ai.js?v=2"></script>
-<script src="health/ui.js?v=2"></script>
+<script src="health/store.js?v=3"></script>
+<script src="health/brain.js?v=3"></script>
+<script src="health/ai.js?v=3"></script>
+<script src="health/ui.js?v=3"></script>
 <script src="sync-core.js?v=1"></script>
 <script type="module">
   // ---- Firebase-backed sync: to-dos, friends, countdown chips, treatment doses (rewritten Oct 10 2026) ----

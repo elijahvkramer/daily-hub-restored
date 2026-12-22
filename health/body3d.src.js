@@ -20,31 +20,35 @@ export async function mount(el,{src,focus='kidneys',dark=false,onMove}){
   const box=new T.Box3().setFromObject(g),z=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3());g.position.set(-c.x,-box.min.y,-c.z);spin.updateMatrixWorld(true);
   const y0=.475*z.y,y1=1.015*z.y,clip=[new T.Plane(new T.Vector3(0,1,0),-y0)];
   const M=[];g.traverse(o=>{if(o.isMesh){let n=o.name;if(!COL[n]&&!BONE.test(n)&&!MUS.test(n)&&!/^skin/.test(n)&&o.parent)n=/^(skin|[a-z])/.test(o.parent.name)?o.parent.name:n;M.push([o,n.replace(/_\d+$/,'')])}});
-  const glass=(col,edge,a0,a1,pw)=>new T.ShaderMaterial({transparent:true,depthWrite:false,clipping:true,clippingPlanes:clip,uniforms:{c:{value:new T.Color(col)},e:{value:new T.Color(edge)}},
+  const glass=(col,edge,a0,a1,pw)=>new T.ShaderMaterial({transparent:true,depthWrite:false,clipping:true,clippingPlanes:clip,uniforms:{k:{value:1},c:{value:new T.Color(col)},e:{value:new T.Color(edge)}},
     vertexShader:'varying vec3 n;\n#include <clipping_planes_pars_vertex>\nvoid main(){vec4 mvPosition=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);\n#include <clipping_planes_vertex>\ngl_Position=projectionMatrix*mvPosition;}',
-    fragmentShader:`varying vec3 n;uniform vec3 c,e;\n#include <clipping_planes_pars_fragment>\nvoid main(){\n#include <clipping_planes_fragment>\nfloat d=abs(normalize(n).z);float f=pow(1.-d,${pw.toFixed(2)});float l=.5+.5*dot(normalize(n),normalize(vec3(-.4,.5,.7)));gl_FragColor=vec4(mix(c*(.75+.35*l),e,f),${a0.toFixed(2)}+f*${a1.toFixed(2)});}`});
-  let F=focus,DK=dark,rot=0,tr=0,drag=null,raf=0,dead=false;
-  const has=(list,n)=>list.some(x=>n===x||n.startsWith(x+'_')&&!COL[x]);
-  function paint(){
-    const on=FOCUS[F]||[],sk=DK?['#6f8fc4','#a9c8ff']:['#d5e2f2','#7d9cc6'],og=DK?['#7f9bc9','#a5c1ef']:['#d9e2ee','#93a9c6'];
-    for(const[o,n]of M){o.material?.dispose?.();o.visible=true;o.renderOrder=2;
-      if(n==='skin'){o.material=glass(sk[0],sk[1],DK?.1:.16,.7,1.5);o.renderOrder=9}
-      else if(has(on,n)){o.material=new T.MeshPhysicalMaterial({color:COL[n]||(MUS.test(n)?'#b8524c':'#f1e6cf'),roughness:.34,clearcoat:.7,clearcoatRoughness:.35,clippingPlanes:clip,emissive:COL[n]||'#000',emissiveIntensity:.07,...(n==='spleen'?{transparent:true,opacity:.66,emissiveIntensity:.35}:{})});o.renderOrder=n==='spleen'?20:3}
-      else if(n==='spleen'||MUS.test(n))o.visible=false;
-      else if(BONE.test(n)){o.material=glass(DK?'#8ea6cc':'#eef3f9',DK?'#b9cdf0':'#9db3cf',.05,.22,1.4);o.renderOrder=1}
-      else o.material=glass(og[0],og[1],.12,.42,1.3)}
-    draw()}
-  const v=new T.Vector3(),bb=new T.Box3(),P={};for(const f in ANCH){bb.makeEmpty();for(const[o,n]of M)if(ANCH[f].includes(o.name)||ANCH[f].includes(n)||ANCH[f].includes(o.parent?.name))bb.expandByObject(o);if(!bb.isEmpty())P[f]=bb.getCenter(new T.Vector3())}
-  function size(){const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;r.setSize(w,h,false);const H=y1-y0,W=H*w/h;cam.left=-W/2;cam.right=W/2;cam.top=H/2;cam.bottom=-H/2;cam.position.set(0,(y0+y1)/2,z.y*3);cam.lookAt(0,(y0+y1)/2,0);cam.far=z.y*8;cam.updateProjectionMatrix();draw()}
-  function draw(){if(dead)return;spin.rotation.y=rot;r.render(s,cam);if(onMove){const o={};for(const f in P){v.copy(P[f]).applyAxisAngle(new T.Vector3(0,1,0),rot).project(cam);o[f]=[(v.x+1)*50,(1-v.y)*50]}onMove(o)}}
-  function step(){raf=0;const d=tr-rot;if(Math.abs(d)<.002){rot=tr;draw();return}rot+=d*.16;draw();raf=requestAnimationFrame(step)}
-  const go=()=>{if(!raf)raf=requestAnimationFrame(step)};
-  const cv=r.domElement;cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab';el.prepend(cv);
-  cv.addEventListener('pointerdown',e=>{drag=[e.clientX,tr];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
-  cv.addEventListener('pointermove',e=>{if(drag){tr=drag[1]+(e.clientX-drag[0])*.011;go()}});
-  const up=()=>{drag=null;cv.style.cursor='grab'};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-  const ro=new ResizeObserver(size);ro.observe(el);size();paint();
+    fragmentShader:`varying vec3 n;uniform vec3 c,e;uniform float k;\n#include <clipping_planes_pars_fragment>\nvoid main(){\n#include <clipping_planes_fragment>\nfloat d=abs(normalize(n).z);float f=pow(1.-d,${pw.toFixed(2)});float l=.5+.5*dot(normalize(n),normalize(vec3(-.4,.5,.7)));gl_FragColor=vec4(mix(c*(.75+.35*l),e,f),(${a0.toFixed(2)}+f*${a1.toFixed(2)})*k);}`});
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  return{focus(f){if(f===F)return;F=f;paint();tr=Math.round(tr/(2*Math.PI))*2*Math.PI;if(!calm){rot=tr-.5;go()}else{rot=tr;draw()}},theme(d){if(d!==DK){DK=d;paint()}},turn(a){tr+=a;go()},
-    destroy(){dead=true;ro.disconnect();cancelAnimationFrame(raf);M.forEach(([o])=>o.material?.dispose?.());pm.dispose();r.dispose();r.forceContextLoss?.();cv.remove()}}
+  let F=focus,DK=dark,rot=0,tr=0,vel=0,drag=null,raf=0,last=0,dead=false;
+  const has=(list,n)=>list.some(x=>n===x||n.startsWith(x+'_')&&!COL[x]);
+  /* every part keeps its glass look; parts that can be highlighted also get a solid twin that fades in and out */
+  const parts=M.map(([o,n])=>{const bone=BONE.test(n),mus=MUS.test(n),skin=n==='skin';
+    const g=skin?glass('#fff','#fff',.16,.7,1.5):bone?glass('#fff','#fff',.05,.22,1.4):glass('#fff','#fff',.12,.42,1.3);
+    o.material=g;o.renderOrder=skin?9:bone?1:2;const hid=n==='spleen'||mus;o.visible=!hid;let s=null;
+    if(!skin&&Object.values(FOCUS).some(l=>has(l,n))){s=new T.Mesh(o.geometry,new T.MeshPhysicalMaterial({color:COL[n]||(mus?'#b8524c':'#f1e6cf'),roughness:.34,clearcoat:.7,clearcoatRoughness:.35,clippingPlanes:clip,emissive:COL[n]||'#000',emissiveIntensity:n==='spleen'?.35:.07,transparent:true,opacity:0}));s.renderOrder=n==='spleen'?20:3;s.visible=false;o.parent.add(s);s.position.copy(o.position);s.quaternion.copy(o.quaternion);s.scale.copy(o.scale)}
+    return{n,skin,bone,g,s,a:0,max:n==='spleen'?.66:1}});
+  function tint(){for(const p of parts){const[c,e]=p.skin?(DK?['#6f8fc4','#a9c8ff']:['#d5e2f2','#7d9cc6']):p.bone?(DK?['#8ea6cc','#b9cdf0']:['#eef3f9','#9db3cf']):(DK?['#7f9bc9','#a5c1ef']:['#d9e2ee','#93a9c6']);p.g.uniforms.c.value.set(c);p.g.uniforms.e.value.set(e)}draw()}
+  function fade(k){let busy=false;const on=FOCUS[F]||[];for(const p of parts){if(!p.s)continue;const t=has(on,p.n)?1:0;if(p.a===t)continue;p.a+=(t-p.a)*k;if(Math.abs(t-p.a)<.008)p.a=t;else busy=true;p.s.visible=p.a>0;p.s.material.opacity=p.a*p.max;p.s.material.depthWrite=p.a>.5&&p.n!=='spleen';p.g.uniforms.k.value=1-p.a}return busy}
+  const v=new T.Vector3(),bb=new T.Box3(),P={};for(const f in ANCH){bb.makeEmpty();for(const[o,n]of M)if(ANCH[f].includes(o.name)||ANCH[f].includes(n)||ANCH[f].includes(o.parent?.name))bb.expandByObject(o);if(!bb.isEmpty())P[f]=bb.getCenter(new T.Vector3())}
+  let pw=0,ph=0;
+  function size(){const w=el.clientWidth,h=el.clientHeight;if(!w||!h||(w===pw&&h===ph))return;pw=w;ph=h;r.setSize(w,h,false);const H=y1-y0,W=H*w/h;cam.left=-W/2;cam.right=W/2;cam.top=H/2;cam.bottom=-H/2;cam.position.set(0,(y0+y1)/2,z.y*3);cam.lookAt(0,(y0+y1)/2,0);cam.far=z.y*8;cam.updateProjectionMatrix();draw()}
+  function draw(){if(dead)return;spin.rotation.y=rot;r.render(s,cam);if(onMove){const o={};for(const f in P){v.copy(P[f]).applyAxisAngle(new T.Vector3(0,1,0),rot).project(cam);o[f]=[(v.x+1)*50,(1-v.y)*50]}onMove(o)}}
+  /* one clock for turning and fading, so nothing jumps whatever the screen's refresh rate */
+  function step(t){raf=0;const dt=Math.min(.05,(t-(last||t-16))/1000);last=t;if(!drag&&Math.abs(vel)>.02){tr+=vel*dt;vel*=Math.exp(-dt*3.2)}else if(!drag)vel=0;
+    const d=tr-rot;rot=Math.abs(d)<.0008?tr:rot+d*(1-Math.exp(-dt*(drag?28:12)));const busy=fade(calm?1:1-Math.exp(-dt*6.5));draw();
+    if(busy||rot!==tr||vel||drag)raf=requestAnimationFrame(step);else last=0}
+  const go=()=>{if(!raf&&!dead)raf=requestAnimationFrame(step)};
+  const cv=r.domElement;cv.tabIndex=0;cv.setAttribute('role','img');cv.setAttribute('aria-label','Body. Drag, or use the left and right arrow keys, to turn it.');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;border-radius:inherit';el.prepend(cv);
+  cv.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();vel=0;tr=rot;drag={x:e.clientX,t:e.timeStamp};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';go()});
+  cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=(e.clientX-drag.x)*.0105,dt=Math.max(1,e.timeStamp-drag.t)/1000;tr+=dx;vel=vel*.6+(dx/dt)*.4;drag={x:e.clientX,t:e.timeStamp};go()});
+  const up=e=>{if(!drag)return;if(calm||e.timeStamp-drag.t>90)vel=0;vel=Math.max(-7,Math.min(7,vel));drag=null;cv.style.cursor='grab';go()};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',up);
+  cv.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();tr+=e.key==='ArrowLeft'?-.4:.4;go()}});
+  const ro=new ResizeObserver(size);ro.observe(el);fade(1);tint();size();
+  return{focus(f){if(f===F)return;F=f;go()},theme(d){if(d!==DK){DK=d;tint()}},turn(a){tr+=a;go()},angle:()=>rot,
+    destroy(){dead=true;ro.disconnect();cancelAnimationFrame(raf);parts.forEach(p=>{p.g.dispose();p.s?.material.dispose()});pm.dispose();r.dispose();r.forceContextLoss?.();cv.remove()}}
 }

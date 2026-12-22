@@ -14,16 +14,18 @@ Object.assign(B, { iso, D, today, add, gap, avg, med, r1 });
 const MET = B.MET = { gas:['Gas',0,0,10,1], loose:['Loose stools',0,0,20,.7], bmn:['Bowel movements',0,0,20,.7], bloat:['Bloating',0,0,10,1], pain:['Belly pain',0,0,10,1], burn:['Heartburn',0,0,10,1], energy:['Morning energy',1,0,10,1], energyPm:['Afternoon energy',1,0,10,1], stress:['Stress',0,0,10,1], sleep:['Hours slept',1,0,24,.5], hrv:['HRV',1,1,300,5], rhr:['Resting heart rate',0,20,220,2], weight:['Weight',null,60,600,1], temp:['Temperature',null,90,115,.4], sys:['Blood pressure, top',0,60,260,5], dia:['Blood pressure, bottom',0,30,180,4], drinks:['Alcoholic drinks',0,0,40,1], pouches:['Nicotine pouches',0,0,60,1], coffee:['Coffees',null,0,20,1], water:['Water, oz',null,0,400,10], mins:['Training minutes',1,0,900,10], steps:['Steps',1,0,100000,1000] };
 const num = v => v === '' || v == null || !isFinite(+v) ? null : +v;
 B.val = (d, k) => !d ? null : k === 'loose' ? (d.bm?.length ? d.bm.filter(b => b.t >= 6).length : d.nobm ? 0 : null) : k === 'bmn' ? (d.bm?.length ?? (d.nobm ? 0 : null)) : k.startsWith('q:') ? num(d['q_' + k.slice(2)]) : num(d[k]);
-const real = d => d && Object.keys(d).some(k => !['date', 'done', 'said'].includes(k));
+const real = d => d && Object.keys(d).some(k => !['date', 'done', 'said', 'fin'].includes(k));
 B.real = real;
 B.logged = upto => Object.keys(H.days()).filter(k => (!upto || k <= upto) && real(H.days()[k])).sort();
 const sup = () => Object.fromEntries(H.all('supp').map(s => [s.id, s.name]));
-B.expName = e => { const [t, a, v] = e.split(':'); return t === 'tag' ? a : t === 's' ? 'Took ' + (sup()[a] || a).toLowerCase() : t === 'q' ? (H.get('q/' + a)?.short || H.get('q/' + a)?.text || a) + (v ? ': ' + v : '') : { any:'Any alcohol', three:'3 or more drinks', pouch:'More pouches than usual', coffee:'Coffee', short:'Less sleep than usual', lift:'Lifting', run:'Running', stress:'High stress', diff:v }[t] || t; };
+B.expName = e => { const [t, a, v] = e.split(':'); return t === 'tag' || t === 'food' ? a : t === 's' ? 'Took ' + (sup()[a] || a).toLowerCase() : t === 'q' ? (H.get('q/' + a)?.short || H.get('q/' + a)?.text || a) + (v ? ': ' + v : '') : { any:'Any alcohol', three:'3 or more drinks', pouch:'More pouches than usual', coffee:'Coffee', short:'Less sleep than usual', lift:'Lifting', run:'Running', stress:'High stress', diff:v }[t] || t; };
+const foods = d => Object.keys(d).filter(k => k.startsWith('meal_')).flatMap(k => d[k] || []);
 /* what a day tells us it did or did not include; anything not logged stays unknown */
 B.exps = d => H.memo('ex:' + d.date, () => {
   const o = {}, seen = H.memo('tags', () => { const s = new Set(); for (const x of Object.values(H.days())) (x.tags || []).forEach(t => s.add(t)); return s; });
   if (d.tags?.length || d.ate) seen.forEach(t => o['tag:' + t] = !!d.tags?.includes(t));
   for (const k in d) { if (k.startsWith('s_')) o['s:' + k.slice(2)] = !!d[k]; if (k.startsWith('q_')) { const id = k.slice(2), v = d[k], q = H.get('q/' + id); if (typeof v === 'boolean') o['q:' + id] = v; else if (typeof v === 'string') (q?.choices || []).forEach(c => o['q:' + id + ':' + c] = v === c); } }
+  const FQ = H.memo('foods', () => { const c = {}; for (const y of Object.values(H.days())) for (const f of new Set(foods(y))) c[f] = (c[f] || 0) + 1; return Object.keys(c).filter(f => c[f] >= 3); }), F = foods(d); if (F.length) FQ.forEach(f => o['food:' + f] = F.includes(f));
   const n = k => num(d[k]); if (n('drinks') != null) { o['any:'] = d.drinks > 0; o['three:'] = d.drinks >= 3; }
   const all = Object.values(H.days()), m = k => H.memo('med:' + k, () => med(all.map(x => num(x[k])).filter(x => x != null)));
   if (n('pouches') != null) o['pouch:'] = d.pouches > m('pouches'); if (n('coffee') != null) o['coffee:'] = d.coffee > 0; if (n('sleep') != null) o['short:'] = d.sleep < m('sleep') - .4;
