@@ -3927,8 +3927,11 @@ html.sky :is(.ti-note-label){text-transform:none;letter-spacing:-.003em;font-siz
       Unlock with Face ID
     </button>
     <div class="gate-or" id="gateOr">or use your passphrase</div>
-    <input type="password" id="gatePass" placeholder="Passphrase" autocomplete="current-password">
-    <button class="go" id="gateGo">Unlock</button>
+    <form id="gateForm" action="#" method="post" autocomplete="on" style="margin:0">
+    <input type="text" name="username" autocomplete="username" value="Daily Hub" readonly tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;padding:0;border:0">
+    <input type="password" id="gatePass" name="password" placeholder="Passphrase" autocomplete="current-password">
+    <button class="go" id="gateGo" type="submit">Unlock</button>
+    </form>
     <label class="gate-remember"><input type="checkbox" id="gateRemember"> Remember me on this device</label>
     <div class="gate-err" id="gateErr">That passphrase didn't work.</div>
   </div>
@@ -16187,8 +16190,9 @@ async function gateInit(){
       maybeOfferBio(v);
     }catch(e){ $("#gateErr").textContent = "That passphrase didn't work."; $("#gateErr").style.display = "block"; }
   };
-  $("#gateGo").addEventListener("click", go);
-  $("#gatePass").addEventListener("keydown", e => { if(e.key === "Enter") go(); });
+  /* a real login form (Dec 23, 2026), so iCloud Passwords can save the passphrase and fill it after Face ID:
+     Claude's app blocks passkeys inside an artifact ("origin of the document is not the same as its ancestors") */
+  $("#gateForm").addEventListener("submit", e => { e.preventDefault(); go(); });
   if(!rec && !isStandalone()) $("#gatePass").focus();   // don't pop the keyboard over Face ID
 }
 $("#siteLock").addEventListener("click", () => {
