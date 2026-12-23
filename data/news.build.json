@@ -1,8 +1,8 @@
 {
- "date": "2026-12-22",
- "built": "2026-12-23T04:06:03+00:00",
+ "date": "2026-12-23",
+ "built": "2026-12-23T11:05:48+00:00",
  "builderVersion": 4,
- "stories": 47,
+ "stories": 46,
  "per_section": {
   "Military & Conflict": 6,
   "Politics & Policy": 6,
@@ -10,8 +10,8 @@
   "Tech & AI": 6,
   "World": 5,
   "Random": 5,
-  "Sports": 13,
+  "Sports": 12,
   "Sports: my teams": 6
  },
- "with_photo": 37
+ "with_photo": 36
 }
