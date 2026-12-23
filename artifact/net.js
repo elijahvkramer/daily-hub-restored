@@ -125,7 +125,8 @@
         const last = field(t, "last"); if(last == null) return null;
         const q = { symbol: field(t, "symbol") || s, last, last_time: field(t, "last_time") || "", change: field(t, "change") || "", change_pct: field(t, "change_pct") || "", name: field(t, "name") || s };
         const L = parseFloat(String(last).replace(/[,%$]/g, "")), C = parseFloat(String(q.change).replace(/[,%$+]/g, ""));
-        if(isFinite(L) && isFinite(C)) q.previous_day_closing = String(+(L - C).toFixed(4));
+        if(isFinite(L) && isFinite(C)){ q.previous_day_closing = String(+(L - C).toFixed(4)); q.change_pct = (L - C ? (C / (L - C) * 100).toFixed(2) : "0.00") + "%"; }
+        else q.change_pct = "";
         if(!q.symbol || q.symbol.toUpperCase() !== s.toUpperCase()) q.symbol = s;
         return q;
       }catch(e){ return null; }
