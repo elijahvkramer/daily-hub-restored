@@ -136,6 +136,26 @@ const soon = (ms = 1500) => { clearTimeout(timer); timer = setTimeout(run, ms); 
 /* what the other tabs ask */
 function forTodo(id){ const r = R(); if (!r) return null; const x = r.get('t_' + id); return x && !x.deleted ? x : null; }
 function forBill(mk){ const r = R(); if (!r) return null; const h = hash(mk); return r.all().find(x => x.link && x.link.t === 'bill' && x.link.id === h) || null; }
+/* the bell beside a to-do's due chip and a Budget bill that has a reminder: a tap opens that reminder */
+const BELL = '<svg class="lk-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>';
+function bell(x, attr){
+  if (!x) return '';
+  const when = x.due ? ` on ${mday(x.due)}` : '';
+  return `<button type="button" class="lk-bell${x.done ? ' done' : ''}" ${attr} data-rem="${String(x.id).replace(/[^\w-]/g, '')}" title="Reminder${when}. Tap to open it." aria-label="Open the reminder${when}">${BELL}</button>`;
+}
+function openRem(id){
+  const sel = `#panel-reminders [data-g="items"][data-id="${CSS.escape(id)}"]`;
+  const flash = (n = 12) => { const el = document.querySelector(sel); if (!el) { if (n) setTimeout(() => flash(n - 1), 200); return; }
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('lk-flash'); setTimeout(() => el.classList.remove('lk-flash'), 2400); };
+  const go = (n = 12) => { const b = document.querySelector('#panel-reminders [data-view="list"]'); if (b) { if (b.getAttribute('aria-current') !== 'page') b.click(); setTimeout(flash, 80); } else if (n) setTimeout(() => go(n - 1), 150); };
+  if (typeof switchTab === 'function') switchTab('reminders'); setTimeout(go, 250);
+}
+/* once reminders arrive, draw the to-do bells (the list may have been drawn before them) */
+function redrawTodos(){
+  const w = document.getElementById('todosInlineWrap');
+  if (!w || w.contains(document.activeElement) || typeof rerenderTodoWrap !== 'function') return;
+  try { rerenderTodoWrap(document); } catch (e) {}
+}
 function openBudgetTx(key){
   const UI = window.DHBudgetUI, b = budget(), x = b && b.tx.find(t => t.key === key);
   if (UI && UI.U) { UI.U.tab = 'activity'; UI.U.scope = 'all'; UI.U.q = x ? x.n : ''; UI.U.fc = UI.U.fa = UI.U.fb = ''; }
@@ -144,7 +164,8 @@ function openBudgetTx(key){
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   const hook = () => { const r = R(); if (!r || hook.done) return; hook.done = true;
-    r.on(why => { if (why === 'remote') { fresh = !!(r.synced && r.synced()); if (fresh) soon(800); } else if (why === 'edit') soon(9000); }); };
+    r.on(why => { if (why === 'remote') { fresh = !!(r.synced && r.synced()); if (fresh) soon(800); redrawTodos(); } else if (why === 'edit') soon(9000); }); };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.lk-bell[data-rem]'); if (!b) return; e.preventDefault(); e.stopPropagation(); openRem(b.dataset.rem); }, true);
   hook(); addEventListener('load', hook);
   const bh = () => { const S = window.DHBudget; if (!S || bh.done) return; bh.done = true; S.on(why => { if (why === 'load' || why === 'remote' || why === 'edit') soon(2500); }); };
   bh(); addEventListener('load', bh);
@@ -152,6 +173,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') soon(1200); });
 }
 
-const API = { hash, words, todoRules, budgetRules, bills, billText, forTodo, forBill, openBudgetTx, run };
+const API = { hash, words, todoRules, budgetRules, bills, billText, forTodo, forBill, bell, openRem, openBudgetTx, run };
 if (typeof module === 'object' && module.exports) module.exports = API; else window.DHLink = API;
 })();

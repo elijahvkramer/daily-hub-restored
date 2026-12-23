@@ -6438,7 +6438,7 @@ function todoRowsHTML(items){
     const dueField = dueOn
       ? `<input type="date" class="ti-due-input" data-action="due-input" value="${esc(t.due||"")}">`
       : (t.due
-          ? `<span class="ti-chip${overdue?" overdue":""}" data-action="due-edit">${esc(dueChipLabel(t.due))}<span class="ti-chip-x" data-action="due-clear" title="Clear due date">×</span></span>`
+          ? `<span class="ti-chip${overdue?" overdue":""}" data-action="due-edit">${esc(dueChipLabel(t.due))}<span class="ti-chip-x" data-action="due-clear" title="Clear due date">×</span></span>${window.DHLink && window.DHLink.bell ? window.DHLink.bell(window.DHLink.forTodo(t.id), 'data-bell="todo"') : ""}`
           : "");
     const IC = {
       move:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>`,
