@@ -7,7 +7,7 @@ checks them, seals each with the hub public key (no passphrase in the cloud, as 
 the writes into the artifact's todos/hub record, plus today's news date in the hub manifest. The page's
 fetchDataFile() then prefers these hub copies over the old files.
 
-  python3 scripts/cloud_feeds.py check <dir>
+  python3 scripts/cloud_feeds.py check <dir> [<hub list file>]   (with the hub list it also drops repeats)
   python3 scripts/cloud_feeds.py plan <dir> <hub list file> <hubkey list file> <outdir>
   python3 scripts/cloud_feeds.py cnbc <file of Parallel web_fetch results JSON>   (prints rates.json rows)
 
@@ -90,47 +90,93 @@ def check_rates(d, errs):
     d.setdefault("updated", now_iso()); d.setdefault("sources", "")
 
 
-def check_news(d, errs):
+# Eli, Dec 21 and Dec 23, 2026: fewer, more targeted stories ("a lot of really irrelevant news stories that don't
+# interest me"; "tired of how widespread and kind of random the stories were"). These are build_news.py v4's own
+# rules, reused, not copied: each section's topic test, the global blocklist, the team-in-the-headline rule,
+# sports junk, nothing from the last two editions, and a tighter count per section.
+import build_news as bn  # noqa: E402
+SEC_RULES = {s["title"]: s for s in bn.SECTIONS}
+MAX_ITEMS = {"Military & Conflict": 4, "Politics & Policy": 4, "Business & Markets": 5, "Tech & AI": 4, "World": 3,
+             "Random": 3}
+FAV = {f[0]: f for f in bn.FAVORITES}                       # key -> (key, kicker, path, id, must, never, query)
+SEEN_KEY = "news_seen"
+
+
+def check_news(d, errs, seen=(), log=None):
+    log = log if log is not None else []
     now = datetime.datetime.now(CT)
     window = 72 if now.weekday() == 0 else 36
     d["date"] = now.date().isoformat()
     secs = d.get("sections")
     if not isinstance(secs, list): errs.append("news.sections: a list"); return
-    seen, keep = set(), []
+    seen_urls = {t for t in seen if t.startswith("http")}
+    seen_leads = [t for t in seen if not t.startswith("http")]
+    taken, urls, keep = [], set(), []
+    drop = lambda it, why: log.append(f"dropped ({why}): {it.get('lead', '')[:70]}")
     for i, s in enumerate(secs):
-        if s.get("title") not in SECTIONS: errs.append(f"news.sections[{i}].title: one of {SECTIONS}"); continue
+        title = s.get("title")
+        if title not in SECTIONS: errs.append(f"news.sections[{i}].title: one of {SECTIONS}"); continue
+        rule = SEC_RULES.get(title, {})
         items = []
         for j, it in enumerate(s.get("items") or []):
-            w = f"news.{s['title']}[{j}]"
+            w = f"news.{title}[{j}]"
             if not isinstance(it.get("lead"), str) or not (8 <= len(it["lead"]) <= 200): errs.append(f"{w}.lead: the headline"); continue
             if not https(it.get("url")): errs.append(f"{w}.url: the article's https link"); continue
-            if it["url"] in seen: continue
             p = parse_when(it.get("published"))
             if not p: errs.append(f"{w}.published: ISO time"); continue
-            if (now - p).total_seconds() > window * 3600: continue          # too old for today's edition: dropped
+            hours = (now - p).total_seconds() / 3600
+            if hours > (rule.get("max_h") or window): drop(it, "too old"); continue
             it["published"] = p.isoformat()
             it["body"] = str(it.get("body") or "")[:900]
             it["source"] = str(it.get("source") or "")[:60]
             if it.get("img") and not https(it["img"]): it.pop("img")
-            if s["title"] == "Sports":
-                if it.get("group") not in ("Favorites", "General"): errs.append(f"{w}.group: Favorites or General"); continue
-                if it["group"] == "Favorites" and it.get("team") not in TEAM_KEYS: errs.append(f"{w}.team: uk, nyg or usc"); continue
-                if it["group"] == "Favorites": it["kicker"] = TEAM_KEYS[it["team"]]
-                if it["group"] == "General" and it.get("sport") not in SPORTS: errs.append(f"{w}.sport: one of {', '.join(SPORTS)}"); continue
-            seen.add(it["url"]); items.append(it)
+            x = {"title": it["lead"], "desc": it["body"]}
+            if bn.blocked(x, rule.get("avoid")): drop(it, "blocklist"); continue
+            if it["url"] in urls or it["url"] in seen_urls: drop(it, "already ran"); continue
+            if any(bn.similar(it["lead"], t) for t in seen_leads): drop(it, "ran in the last two editions"); continue
+            if any(bn.similar(it["lead"], t) for t in taken): drop(it, "same story twice"); continue
+            if title == "Sports":
+                if bn.SPORTS_JUNK.search(it["lead"]): drop(it, "betting, highlights or TV listings"); continue
+                if it.get("group") == "Favorites":
+                    f = FAV.get(it.get("team"))
+                    if not f: errs.append(f"{w}.team: uk, nyg or usc"); continue
+                    if not f[4].search(it["lead"]) or f[5].search(it["lead"]): drop(it, "team not named in the headline"); continue
+                    it["kicker"] = f[1]
+                elif it.get("group") == "General":
+                    if it.get("sport") not in SPORTS: errs.append(f"{w}.sport: one of {', '.join(SPORTS)}"); continue
+                else:
+                    errs.append(f"{w}.group: Favorites or General"); continue
+            elif rule.get("need") is not None and not rule["need"].search(it["lead"] + " " + it["body"]):
+                drop(it, "off the section's topic"); continue
+            it["_score"] = bn.relevance(x, rule.get("need"))
+            items.append(it); urls.add(it["url"]); taken.append(it["lead"])
+        if title == "Sports":
+            fav = []
+            for k in FAV:
+                fav += sorted([x for x in items if x.get("team") == k], key=lambda x: x["published"], reverse=True)[:2]
+            gen = sorted([x for x in items if x.get("group") == "General"], key=lambda x: (x["_score"], x["published"]), reverse=True)[:4]
+            items = fav + gen
+        else:
+            items.sort(key=lambda x: (x["_score"], x["published"]), reverse=True)
+            if len(items) > MAX_ITEMS[title]:
+                for x in items[MAX_ITEMS[title]:]: drop(x, "over the section's count")
+                items = items[:MAX_ITEMS[title]]
+        for x in items: x.pop("_score", None)
         if len(items) >= 2:
-            keep.append({"title": s["title"], "items": items})
+            keep.append({"title": title, "items": items})
+        elif items:
+            log.append(f"section {title} dropped: only one story left")
     keep.sort(key=lambda s: SECTIONS.index(s["title"]))
     if len(keep) < 3: errs.append(f"news: only {len(keep)} sections with 2+ fresh stories (need 3)")
     d["sections"] = keep
     lead = [it for s in keep[:2] for it in s["items"]]
-    d.setdefault("headline", lead[0]["lead"] if lead else "Today's news")
-    d.setdefault("subtitle", lead[1]["lead"] if len(lead) > 1 else "")
+    d["headline"] = lead[0]["lead"] if lead else "Today's news"
+    d["subtitle"] = lead[1]["lead"] if len(lead) > 1 else ""
     d["dateline"] = now.strftime("%A, %B ") + str(now.day) + now.strftime(", %Y")
     d["eyebrow"] = "Weekend Roundup" if now.weekday() == 0 else "Daily Briefing"
     d["sources"] = ", ".join(sorted({it["source"] for s in keep for it in s["items"] if it["source"]}))
     d["built"] = now.isoformat(timespec="seconds")
-    d["generator"] = "cloud_feeds.py (Claude scheduled task, Parallel Search)"
+    d["generator"] = "cloud_feeds.py (Claude scheduled task, Parallel Search; build_news v4 rules)"
     d["builderVersion"] = 100
 
 
@@ -138,7 +184,7 @@ CHECKS = {"sports.json": ("data/sports.json.enc", check_sports), "rates.json": (
           "news.json": (None, check_news)}
 
 
-def load_dir(folder):
+def load_dir(folder, seen=(), log=None):
     out, errs = {}, []
     for fn, (path, fn_check) in CHECKS.items():
         p = os.path.join(folder, fn)
@@ -147,7 +193,9 @@ def load_dir(folder):
             d = json.load(open(p))
         except Exception as e:  # noqa: BLE001
             errs.append(f"{fn}: not JSON ({e})"); continue
-        e2 = []; fn_check(d, e2)
+        e2 = []
+        if fn == "news.json": fn_check(d, e2, seen, log)
+        else: fn_check(d, e2)
         if e2: errs += [f"{fn}: {x}" for x in e2]
         else: out[path or f"data/news/{d['date']}.json.enc"] = d
     return out, errs
@@ -170,15 +218,28 @@ def key_of(path):
     return re.sub(r"[^A-Za-z0-9]", "_", path)
 
 
+def seen_from(hub):
+    """Headlines and links of the last two editions before today (kept plain in the hub: public headlines only)."""
+    cur = (hub.get("files") or {}).get(SEEN_KEY)
+    try: days = json.loads(cur["env"]).get("days", {}) if cur else {}
+    except Exception: days = {}  # noqa: BLE001
+    today = datetime.datetime.now(CT).date().isoformat()
+    prev = sorted(k for k in days if k < today)[-2:]
+    return [t for k in prev for t in days[k]], days
+
+
 def plan(folder, hub_list, key_list, outdir):
-    files, errs = load_dir(folder)
+    docs, vers = adb.load_list(hub_list)
+    hub = adb.from_docs(docs)
+    seen, days = seen_from(hub)
+    log = []
+    files, errs = load_dir(folder, seen, log)
+    for e in log: print("  - " + e)
     for e in errs: print("  ! " + e)
     if not files:
         print("nothing to write"); return 1 if errs else 0
     pub = (adb.from_docs(adb.load_list(key_list)[0]) or {}).get("pub")
     if not pub: raise SystemExit("no hub key in todos/hubkey: Eli needs to open and unlock the Daily Hub once")
-    docs, vers = adb.load_list(hub_list)
-    hub = adb.from_docs(docs)
     hub.setdefault("files", {})
     at = now_iso()
     for path, obj in files.items():
@@ -191,6 +252,10 @@ def plan(folder, hub_list, key_list, outdir):
         m["news"] = sorted(set(m.get("news", [])) | {p.split("/")[-1][:10] for p in news}, reverse=True)[:60]
         m["updated"] = at
         hub["files"][mk] = {"at": at, "env": json.dumps(m, separators=(",", ":"))}
+        ed = files[news[0]]
+        days[ed["date"]] = [t for sec in ed["sections"] for it in sec["items"] for t in (it["lead"], it["url"])]
+        days = {k: days[k] for k in sorted(days)[-3:]}
+        hub["files"][SEEN_KEY] = {"at": at, "env": json.dumps({"days": days}, separators=(",", ":"), ensure_ascii=False)}
     r = adb.plan("todos/hub", docs, vers, hub, outdir)
     if r["deletes"]:
         raise SystemExit("refusing: this plan would delete hub files")
@@ -227,8 +292,11 @@ def cnbc(results_file):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if a[:1] == ["check"] and len(a) == 2:
-        f, e = load_dir(a[1]); [print("  ! " + x) for x in e]; print(f"{len(f)} file(s) pass: {', '.join(f)}"); sys.exit(1 if e else 0)
+    if a[:1] == ["check"] and len(a) in (2, 3):
+        seen = seen_from(adb.from_docs(adb.load_list(a[2])[0]))[0] if len(a) == 3 else []
+        log = []; f, e = load_dir(a[1], seen, log)
+        [print("  - " + x) for x in log]; [print("  ! " + x) for x in e]
+        print(f"{len(f)} file(s) pass: {', '.join(f)}"); sys.exit(1 if e else 0)
     if a[:1] == ["plan"] and len(a) == 5:
         sys.exit(plan(*a[1:]))
     if a[:1] == ["cnbc"] and len(a) == 2:
