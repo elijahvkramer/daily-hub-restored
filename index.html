@@ -48,7 +48,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="health/health.css?v=8">
 <link rel="stylesheet" href="budget/budget.css?v=4">
-<link rel="stylesheet" href="reminders/reminders.css?v=3">
+<link rel="stylesheet" href="reminders/reminders.css?v=93">
 <link rel="stylesheet" href="link/link.css?v=1">
 <meta name="theme-color" content="#F4F6FB">
 <meta name="mobile-web-app-capable" content="yes">
@@ -5274,6 +5274,12 @@ function nrWire(body){
   if(input && !NR.busy && !NR.story) setTimeout(() => { try{ input.focus(); }catch(e){} }, 60);
 }
 
+/* Dec 23, 2026 audit: on wide screens skyFit() zooms the whole page (html style zoom). In Chromium,
+   getBoundingClientRect and mouse positions are then in zoomed screen pixels while style left/top and
+   clientWidth are in page pixels, so tooltips and hover lines drifted right of the pointer. dhZ() gives
+   the factor to divide screen measurements by before they are used as page pixels. */
+const dhZ = () => parseFloat(document.documentElement.style.zoom) || 1;
+window.dhZ = dhZ;
 /* ================= calendar (encrypted) ================= */
 async function deriveKey(pass, salt){
   const enc = new TextEncoder();
@@ -5588,11 +5594,11 @@ function wireWxMetric(host, pts, m){
     if(tip){
       tip.innerHTML = `<b>${fmtHour(p.t)}</b>${m.fmt(p.v)}`;
       tip.style.display = "block";
-      const wr = wrap.getBoundingClientRect();
-      let left = (X(idx)/W) * wr.width;
-      left = Math.max(4, Math.min(wr.width - 4, left));
+      const ww = wrap.clientWidth;
+      let left = (X(idx)/W) * ww;
+      left = Math.max(4, Math.min(ww - 4, left));
       tip.style.left = left + "px";
-      tip.classList.toggle("right", left > wr.width * 0.72);
+      tip.classList.toggle("right", left > ww * 0.72);
     }
   };
   const leave = () => {
@@ -5893,7 +5899,7 @@ function wireSparkline(hourly, onHover, onLeave){
     let leftPx = (px/W) * cw;
     leftPx = Math.max(tw/2 + 2, Math.min(cw - tw/2 - 2, leftPx));
     tip.style.left = leftPx + "px";
-    tip.style.top = (py/H*r.height) + "px";
+    tip.style.top = (py/H*r.height/dhZ()) + "px";
     if(onHover) onHover(x);
   });
   hit.addEventListener("mouseleave", () => {
@@ -6122,10 +6128,11 @@ function wireMiniCal(card){
       const cr = card.getBoundingClientRect(), wr = c.getBoundingClientRect();
       tip.style.left = "0px"; tip.style.top = "0px";
       const tw = tip.offsetWidth;
-      let left = wr.left - cr.left + wr.width/2 - tw/2;
-      left = Math.max(6, Math.min(cr.width - tw - 6, left));
+      const z = dhZ();
+      let left = (wr.left - cr.left + wr.width/2) / z - tw/2;
+      left = Math.max(6, Math.min(card.clientWidth - tw - 6, left));
       tip.style.left = left + "px";
-      tip.style.top = (wr.top - cr.top - tip.offsetHeight - 8) + "px";
+      tip.style.top = ((wr.top - cr.top) / z - tip.offsetHeight - 8) + "px";
     });
     c.addEventListener("mouseleave", () => { tip.style.display = "none"; });
   });
@@ -6762,7 +6769,7 @@ function flipReorder(wrap, mutate, sel){
   mutate();
   const moved = [];
   rows.forEach(el => {
-    const dy = first.get(el) - el.getBoundingClientRect().top;
+    const dy = (first.get(el) - el.getBoundingClientRect().top) / dhZ();
     if(Math.abs(dy) < 0.5) return;
     el.style.transition = "none";
     el.style.transform = `translateY(${dy}px)`;
@@ -15792,7 +15799,7 @@ function qbConfetti(el){
   if(!el || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
   const r = el.getBoundingClientRect(), cols = ["#FFB300","#FF5E7E","#5BC0FF","#7CE3A6","#B48CFF","#FFD75E"];
   const host = document.createElement("div"); host.className = "qb-confetti";
-  host.style.left = (r.left + r.width/2) + "px"; host.style.top = (r.top + r.height/2) + "px";
+  host.style.left = (r.left + r.width/2) / dhZ() + "px"; host.style.top = (r.top + r.height/2) / dhZ() + "px";
   for(let i = 0; i < 28; i++){
     const s = document.createElement("i"), a = Math.random()*Math.PI*2, d = 60 + Math.random()*120;
     s.style.setProperty("--x", Math.cos(a)*d + "px"); s.style.setProperty("--y", (Math.sin(a)*d - 40) + "px");
@@ -16630,7 +16637,7 @@ function mbRevealAllPins(){
     const sun = $("#mbSun"), root = document.getElementById("mb"), g = $("#mbGlow");
     if(!sun || !root || !g) return;
     const r = sun.getBoundingClientRect(), rr = root.getBoundingClientRect();
-    g.style.left = (r.left + r.width/2 - rr.left) + "px"; g.style.top = (r.top + r.height/2 - rr.top + root.scrollTop) + "px";
+    g.style.left = (r.left + r.width/2 - rr.left) / dhZ() + "px"; g.style.top = ((r.top + r.height/2 - rr.top) / dhZ() + root.scrollTop) + "px";
   }, 950);
 }
 function mbAnimateSun(){
@@ -17030,7 +17037,7 @@ function skyArrive(){
 <script src="budget/store.js?v=2"></script>
 <script src="budget/engine.js?v=4"></script>
 <script src="budget/demo.js?v=2"></script>
-<script src="budget/ui.js?v=4"></script>
+<script src="budget/ui.js?v=5"></script>
 <script src="reminders/store.js?v=3"></script>
 <script src="reminders/ui.js?v=3"></script>
 <script src="link/hub.js?v=1"></script>

@@ -120,3 +120,4 @@ html[data-mode=dark] .rm-in{color-scheme:dark}.rm-in option{background:var(--mod
 .rm-rh-ed,.rm-rh-new{display:grid;gap:12px;width:100%;padding:4px 0 2px}.rm-rh-ed{margin-left:48px;width:auto}
 .rm-foot.on-sky{color:rgba(255,255,255,.88)}.rm-foot.on-sky .rm-i{color:#fff}
 @media(max-width:600px){.rm-acts{flex-basis:100%;justify-content:flex-start;padding-left:48px}.rm-bar,.rm-rh-ed{margin-left:0}.rm-pk .rm-bar{margin-left:0}.rm-pk .rm-acts{padding-left:72px}.rm-tabs{width:100%}.rm-tabs button{flex:1 0 auto;padding:0 10px}}
+.rm-foot.on-sky{background:rgba(9,36,84,.34);padding:9px 12px;border-radius:12px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
