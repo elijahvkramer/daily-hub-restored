@@ -34,7 +34,7 @@ Checking (what the timed check runs)
   seed                    add the starter rhythms and Eli's Amex credits if they are missing (safe to re-run)
 Links between tabs (to-dos with a due date get a reminder, and so on) live in scripts/links.py.
 """
-import argparse, calendar, datetime as dt, json, random, re, string, sys, time
+import argparse, calendar, datetime as dt, json, os, random, re, string, sys, time
 import requests
 
 API_KEY = "AIzaSyBbS7KO_-ji_I82nZZ0UuorW47Unf3BNOE"     # public Firebase web key, same as index.html
@@ -85,7 +85,41 @@ def seg(s):
     return s if re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", s) else "`" + s.replace("\\", "\\\\").replace("`", "\\`") + "`"
 
 
+class FileStore:
+    """The same reads and writes against the Claude artifact's database, through files a Claude session moves
+    (scripts/adb.py, docs/ARTIFACT.md). Used when DH_ADB_IN names a db_list file of todos/main/f."""
+    def __init__(self):
+        import adb
+        self.doc = adb.FileDoc("todos/main")
+
+    def read(self):
+        d = self.doc.read()
+        rem = d.get("reminders") or {}
+        rem = {g: (rem.get(g) or {}) for g in GROUPS}
+        todos = [t for t in (d.get("items") or []) if isinstance(t, dict) and t.get("id") and not t.get("done")]
+        return rem, todos, None
+
+    def write(self, change, tries=1):
+        d = self.doc.read()
+        rem, todos, _ = self.read()
+        touched = sorted(set(change(rem, todos) or []))
+        if not touched:
+            return rem
+        now = int(time.time() * 1000)
+        for g, i in touched:
+            rem[g][i]["updated"] = max(now, int(rem[g][i].get("updated") or 0) + 1)
+        d["reminders"] = {**(d.get("reminders") or {}), **rem, "v": 2}
+        out = self.doc.save(d)
+        print(f"artifact writes planned: {len(out['files'])} docs in {self.doc.outdir}/writes.json", file=sys.stderr)
+        return rem
+
+
 class Store:
+    def __new__(cls, *a, **k):
+        if os.environ.get("DH_ADB_IN"):
+            return FileStore()
+        return super().__new__(cls)
+
     def __init__(self):
         self.h = {"Authorization": "Bearer " + _token()}
 

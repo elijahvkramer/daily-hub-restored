@@ -40,6 +40,15 @@ def _val(v):
 
 def add_items(items, tries=6):
     """Add items to the live list. Returns the ids actually added (ids already present are skipped)."""
+    if os.environ.get("DH_ADB_IN"):            # the Claude artifact's database, through files (docs/ARTIFACT.md)
+        import adb
+        doc = adb.FileDoc("todos/main"); d = doc.read()
+        cur = d.get("items") or []
+        have = {t.get("id") for t in cur if isinstance(t, dict)}
+        add = [it for it in items if it["id"] not in have]
+        if add:
+            d["items"] = cur + add; doc.save(d)
+        return [it["id"] for it in add]
     h = {"Authorization": "Bearer " + _token()}
     for attempt in range(tries):
         d = requests.get(DOC, headers=h, timeout=20); d.raise_for_status(); d = d.json()
