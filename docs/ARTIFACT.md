@@ -32,6 +32,8 @@ Python can't reach the artifact database. A Claude session moves files with the 
    `todo_lib.add_items`): with `DH_ADB_IN` set they read the artifact copy and write `<dir>/writes.json` instead of Firestore.
 3. `db_write_files(slug, files=writes.json["files"])`, then `db_write(slug, ops=writes.json["deletes"])` if any.
    Writes carry `ifVersion`; if one is refused, a page edit came first: list again and redo.
+   Put `<dir>` inside the session's working directory (for example `./adb-out`), never under /tmp: db_write_files may
+   refuse files there. Tested from a cloud session on Dec 22, 2026: list, `check --json`, and a write with ifVersion.
 
 Other tools: `scripts/adb.py join <list file>` (logical JSON), `adb.py plan <list file> <col/id> <new.json> <dir>`.
 
@@ -42,6 +44,13 @@ plans the copy into the artifact (only changed files, same pruning).
 
 Edit the artifact's files directly (`list_files`, `read_file`, `edit_version` with `path`, or `publish_files` in patch mode),
 or change this repo and rebuild with `scripts/artifact_build.py` + `publish_files`. Keep `artifact/*.js` here in step.
+The live index.html may not match a fresh rebuild byte for byte, so change index.html with `edit_version` and `path`
+(small text edits) rather than publishing a rebuilt copy over it. Other files can go up with `publish_files` in patch mode.
+
+## iPhone widget
+
+"Daily Hub Today" (https://claude.ai/artifact/ACSkbC7rX27KPA62fEVJUD) is a Home Screen widget that shows what needs
+Eli today and opens the Daily Hub. Its scheduled task rewrites only its data.json each morning from `reminders.py`.
 
 ## What doesn't carry over
 
