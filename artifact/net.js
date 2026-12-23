@@ -46,7 +46,10 @@
     for(const [re, get] of PROXIES) if(re.test(u.href)){ try{ return new URL(get(u)); }catch(e){ return null; } }
     return u;
   }
-  const SKIP = [/finance\.yahoo\.com$/, /^ts-api\.cnbc\.com$/, /(^|\.)google\.com$/, /(^|\.)duckduckgo\.com$/, /clearbit\.com$/];
+  /* Yahoo's chart API answers whole through Parallel (tested Dec 23, 2026: quote, prior close and 5-minute bars),
+     so a one- or five-day chart goes through; anything bigger or any other Yahoo path still fails fast. */
+  const yahooOk = u => /^\/v8\/finance\/chart\//.test(u.pathname) && /^(1d|5d)$/.test(u.searchParams.get("range") || "1d");
+  const SKIP = [/^ts-api\.cnbc\.com$/, /(^|\.)google\.com$/, /(^|\.)duckduckgo\.com$/, /clearbit\.com$/];
   const isPictureSearch = u => /wikipedia\.org$/.test(u.hostname) && /pageimages/.test(u.search) && !/extracts/.test(u.search);
 
   const LS_DAY = "dh-parallel-day";
@@ -55,7 +58,7 @@
       const today = new Date().toDateString(), s = JSON.parse(localStorage.getItem(LS_DAY) || "{}");
       if(s.cool && Date.now() < s.cool) return false;
       if(s.d !== today) return true;
-      return (s.n || 0) < 400;
+      return (s.n || 0) < 900;
     }catch(e){ return true; }
   }
   function countCall(cool){
@@ -114,18 +117,37 @@
   }
 
   /* CNBC's quote service: one symbol per address (the reader trims long answers), fields picked out */
-  const field = (t, k) => { const m = t.replace(/\n/g, "").match(new RegExp('\\\\?"' + k + '\\\\?"\\s*:\\s*\\\\?"([^"\\\\]*)')); return m ? m[1] : null; };
+  const field = (t, k) => { const m = t.replace(/\n/g, "").match(new RegExp('\\\\?"' + k + '\\\\?"\\s*:\\s*\\\\?"([^"\\\\]*)\\\\?"')); return m ? m[1] : null; };
+  /* CNBC symbol -> Yahoo symbol. The reader cuts CNBC's long answer into pieces (a price can lose its last digits),
+     while Yahoo's chart answer comes back whole, so each quote asks Yahoo first and CNBC only if Yahoo fails. */
+  const YAHOO = { ".SPX": "^GSPC", ".IXIC": "^IXIC", ".DJI": "^DJI", ".NDX": "^NDX", ".RUT": "^RUT", ".VIX": "^VIX", ".DXY": "DX-Y.NYB",
+    "@GC.1": "GC=F", "@SI.1": "SI=F", "@CL.1": "CL=F", "@LCO.1": "BZ=F", "@NG.1": "NG=F", "@ES.1": "ES=F", "@NQ.1": "NQ=F", "@DJ.1": "YM=F",
+    "US3M": "^IRX", "US2Y": "2YY=F", "US5Y": "^FVX", "US10Y": "^TNX", "US30Y": "^TYX", "BTC.CM=": "BTC-USD", "ETH.CM=": "ETH-USD" };
+  const yahooSym = s => YAHOO[s] || YAHOO[s.toUpperCase()] || (/^[A-Z][A-Z0-9.\-]{0,9}$/i.test(s) ? s.toUpperCase().replace(/\./g, "-") : null);
+  async function yahooQuote(s){
+    const y = yahooSym(s); if(!y) return null;
+    const t = await webFetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(y) + "?range=1d&interval=1d");
+    const m = JSON.parse(t).chart.result[0].meta;
+    const L = m.regularMarketPrice, P = m.chartPreviousClose ?? m.previousClose;
+    if(typeof L !== "number" || typeof P !== "number") return null;
+    const when = new Date((m.regularMarketTime || Date.now() / 1000) * 1000).toISOString().replace("Z", "+0000");
+    return { symbol: s, last: String(L), last_time: when, change: String(+(L - P).toFixed(6)), change_pct: (P ? ((L - P) / P * 100).toFixed(2) : "0.00") + "%",
+      previous_day_closing: String(P), name: m.shortName || s, src: "yahoo" };
+  }
   async function cnbcQuotes(u){
     const syms = (u.searchParams.get("symbols") || "").split("|").filter(Boolean);
     const out = await Promise.all(syms.map(async s => {
       const one = new URL("https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol");
       one.searchParams.set("symbols", s); ["requestMethod", "noform", "partnerId", "output"].forEach(k => one.searchParams.set(k, u.searchParams.get(k) || { requestMethod: "itv", noform: "1", partnerId: "2", output: "json" }[k]));
+      try{ const y = await yahooQuote(s); if(y) return y; }catch(e){ /* CNBC below */ }
       try{
         const t = await webFetch(one.href);
         const last = field(t, "last"); if(last == null) return null;
         const q = { symbol: field(t, "symbol") || s, last, last_time: field(t, "last_time") || "", change: field(t, "change") || "", change_pct: field(t, "change_pct") || "", name: field(t, "name") || s };
         const L = parseFloat(String(last).replace(/[,%$]/g, "")), C = parseFloat(String(q.change).replace(/[,%$+]/g, ""));
+        const pct = parseFloat(String(q.change_pct).replace(/[,%+]/g, ""));
         if(isFinite(L) && isFinite(C)){ q.previous_day_closing = String(+(L - C).toFixed(4)); q.change_pct = (L - C ? (C / (L - C) * 100).toFixed(2) : "0.00") + "%"; }
+        else if(isFinite(L) && isFinite(pct)){ const P = L / (1 + pct / 100); q.previous_day_closing = String(+P.toFixed(4)); q.change = String(+(L - P).toFixed(4)); }
         else q.change_pct = "";
         if(!q.symbol || q.symbol.toUpperCase() !== s.toUpperCase()) q.symbol = s;
         return q;
@@ -137,7 +159,7 @@
   }
 
   async function viaParallel(u){
-    if(SKIP.some(re => re.test(u.hostname)) || isPictureSearch(u)) return fail(503, "not available in the artifact");
+    if(SKIP.some(re => re.test(u.hostname)) || isPictureSearch(u) || (/finance\.yahoo\.com$/.test(u.hostname) && !yahooOk(u))) return fail(503, "not available in the artifact");
     if(u.hostname === "quote.cnbc.com" && /restQuote/.test(u.pathname)) return cnbcQuotes(u);
     try{
       const text = await webFetch(u.href);
