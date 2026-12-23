@@ -47,7 +47,7 @@
 <!-- installable app (Add to Home Screen on iOS) -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="health/health.css?v=8">
-<link rel="stylesheet" href="budget/budget.css?v=2">
+<link rel="stylesheet" href="budget/budget.css?v=4">
 <link rel="stylesheet" href="reminders/reminders.css?v=3">
 <link rel="stylesheet" href="link/link.css?v=1">
 <meta name="theme-color" content="#F4F6FB">
@@ -3403,6 +3403,7 @@ html.sky .ar-tile:hover{transform:translateY(-2px);border-color:color-mix(in srg
 html.sky .ar-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 html.sky .ar-tile .ar-ic{width:40px;height:40px;border-radius:11px;flex-shrink:0;display:grid;place-items:center;overflow:hidden;background:var(--gcol);color:#fff;font:700 16px var(--disp)}
 html.sky .ar-tile .ar-ic{position:relative}
+html.sky .ar-tile .ar-ic .ar-gl{width:24px;height:24px}
 html.sky .ar-tile .ar-ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#fff}
 html.sky .ar-tile .ar-t{font-weight:700;font-size:14px;color:var(--ink);line-height:1.2}
 html.sky .ar-tile .ar-s{font-size:12px;color:var(--muted);margin-top:2px}
@@ -12634,6 +12635,34 @@ const GAME_SHELVES = [
   ]}
 ];
 
+/* Dec 23, 2026: outside logos can't load inside the Claude artifact (it only allows its own files), so every
+   outside tile also carries a drawn icon of its own; a logo that does load still sits on top of it. */
+const GAME_GLYPHS = {
+  "Wordle": '<rect x="3" y="8" width="5" height="5" rx="1"/><rect x="9.5" y="8" width="5" height="5" rx="1" fill="#fff"/><rect x="16" y="8" width="5" height="5" rx="1"/><rect x="3" y="14.5" width="5" height="5" rx="1" fill="#fff"/><rect x="9.5" y="14.5" width="5" height="5" rx="1"/><rect x="16" y="14.5" width="5" height="5" rx="1"/><path d="M3 5h18"/>',
+  "Connections": '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" fill="#fff"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" fill="#fff"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  "Strands": '<path d="M3 7c3-3 6 3 9 0s6-3 9 0"/><path d="M3 12c3-3 6 3 9 0s6-3 9 0"/><path d="M3 17c3-3 6 3 9 0s6-3 9 0"/>',
+  "Queens": '<path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/><path d="M5 21h14"/>',
+  "Tango": '<circle cx="8" cy="12" r="4.5"/><path d="M19.5 7.5a4.5 4.5 0 1 0 0 9 3.5 3.5 0 0 1 0-9z" fill="#fff"/>',
+  "Zip": '<path d="M4 5h12v5H8v5h12v4"/><circle cx="4" cy="5" r="1.6" fill="#fff"/><circle cx="20" cy="19" r="1.6" fill="#fff"/>',
+  "Crossclimb": '<path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10"/>',
+  "Pinpoint": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="#fff"/>',
+  "Mini Sudoku": '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>',
+  "Worldle": '<path d="M6 5l5-1 3 3 4 0 2 4-2 3 1 4-4 2-3-2-4 1-3-4 1-4-2-3z"/>',
+  "Globle": '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.5 2.6 14.5 0 17M12 3.5c-2.6 2.5-2.6 14.5 0 17"/>',
+  "Flagle": '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4.5L17 13H5"/>',
+  "Travle": '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="#fff"/>',
+  "TimeGuessr": '<path d="M6 3h12M6 21h12M7 3c0 5 10 6 10 9s-10 4-10 9M17 3c0 5-10 6-10 9s10 4 10 9"/>',
+  "MapTap": '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  "GeoHistory": '<path d="M3 20h18M4 9h16L12 4z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>',
+  "Size It Up": '<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6 8v3M9.5 8v4M13 8v3M16.5 8v4M20 8v3"/>',
+  "Krillion": '<path d="M20 9c-2-4-8-5-12-2-3 2-4 6-2 9 1 2 4 3 6 2"/><path d="M12 18c-1-2 0-4 2-5M9 15c-1-2 0-4 2-5"/><path d="M20 9l1.5-3M20 9l2.5 0"/><circle cx="16.5" cy="8" r="1" fill="#fff"/>',
+  "Nerdle": '<path d="M5 9h5M7.5 6.5v5M14 8h5M5 16h5M14 14.5h5M14 17.5h5"/>',
+  "Costcodle": '<path d="M3 4h2.5l2.2 10.5h10.8L21 7H6.4"/><circle cx="9.5" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/>',
+  "Moonshot": '<path d="M12 3c3.5 2.5 5 6.5 4 11l-4 3-4-3c-1-4.5.5-8.5 4-11z"/><circle cx="12" cy="9.5" r="1.8"/><path d="M8 14l-3 3 3.5.5M16 14l3 3-3.5.5M11 19.5l1 2 1-2"/>',
+  "Noillirk": '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
+  "Farflung": '<circle cx="12" cy="12" r="4.5"/><ellipse cx="12" cy="12" rx="10" ry="3.6" transform="rotate(-20 12 12)"/>'
+};
+const gameGlyph = n => GAME_GLYPHS[n] ? `<svg viewBox="0 0 24 24" class="ar-gl" aria-hidden="true" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${GAME_GLYPHS[n]}</svg>` : `<span>${esc(n.charAt(0))}</span>`;
 /* Arcade (Sky redesign, Oct 2026): the four built-in games are big illustrated cards with drawn
    art instead of emoji icons (Eli doesn't like emoji as icons); every outside game stays, as
    compact tiles grouped by publisher, with a count of what's been played today. Same click
@@ -12691,7 +12720,7 @@ function renderGamesLauncher(){
       <div class="ar-grid">${sh.games.map(g => {
         const host = (() => { try{ return new URL(g.url).hostname.replace(/^www\./, ""); }catch(e){ return ""; } })();
         return `<a class="ar-tile app app-ext${played.has(g.name) ? " played" : ""}" data-game="${esc(g.name)}" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" style="--gcol:${g.col}">
-          <span class="ar-ic">${g.logo ? `<img src="${esc(g.logo)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span>${esc(g.name.charAt(0))}</span></span>
+          <span class="ar-ic">${gameGlyph(g.name)}${g.logo ? `<img src="${esc(g.logo)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>
           <span><div class="ar-t">${esc(g.name)}</div><div class="ar-s">${esc(host)}</div></span><span class="ar-chk">✓</span></a>`;
       }).join("")}</div></section>`;
   }).join("");
@@ -16999,9 +17028,9 @@ function skyArrive(){
 <script src="health/ai.js?v=8"></script>
 <script src="health/ui.js?v=8"></script>
 <script src="budget/store.js?v=2"></script>
-<script src="budget/engine.js?v=3"></script>
+<script src="budget/engine.js?v=4"></script>
 <script src="budget/demo.js?v=2"></script>
-<script src="budget/ui.js?v=3"></script>
+<script src="budget/ui.js?v=4"></script>
 <script src="reminders/store.js?v=3"></script>
 <script src="reminders/ui.js?v=3"></script>
 <script src="link/hub.js?v=1"></script>

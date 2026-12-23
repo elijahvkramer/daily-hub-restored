@@ -84,3 +84,9 @@ html[data-mode=dark] :is(.bd-app,.bd-over,#bd-tip,#bd-toast){--g0:#338ced;--g1:#
 @media(prefers-reduced-motion:reduce){.bd-app *,.bd-app>*,.bd-over *,#bd-toast,#bd-tip{animation:none!important;transition:none!important}}
 .bd-loan{display:grid;gap:8px;padding:0 0 16px}.bd-loan>div{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.bd-loan p{margin:0}
 .bd-bill{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:end;padding-top:16px;border-top:1px solid var(--hairline)}.bd-bill label{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}.bd-bill .bd-in{width:100%;min-width:0}
+/* Dec 23, 2026: the sorting card ("transactions to sort") could not be scrolled to its last buttons on a short window
+   (the Mac's Claude panel). The overlay now scrolls as a whole, the centered card grows to its full height, and the
+   backdrop stays put, so the bottom of any centered sheet is always reachable by wheel, trackpad or finger. */
+.bd-over{display:grid;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+.bd-back{position:fixed}
+.bd-sheet.mid{position:relative;inset:auto;left:auto;top:auto;transform:none;margin:auto;max-height:none;overflow:visible;width:min(620px,100%)}
