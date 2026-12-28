@@ -49,6 +49,7 @@
 <link rel="stylesheet" href="health/health.css?v=8">
 <link rel="stylesheet" href="budget/budget.css?v=4">
 <link rel="stylesheet" href="reminders/reminders.css?v=93">
+<link rel="stylesheet" href="brief/brief.css?v=1">
 <link rel="stylesheet" href="link/link.css?v=1">
 <meta name="theme-color" content="#F4F6FB">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16279,7 +16280,9 @@ gateInit();
    portfolio's P.live quotes and paint hooks, pSparkAll() for futures, rates.json for the rate
    chips, and data/inbox.json.enc (scripts/refresh_inbox.py) for the inbox.
 
-   Replay any time from the "Brief" button in the top bar, or open the site with ?brief=1. */
+   Replay any time from the "Brief" button in the top bar, or open the site with ?brief=1.
+   Dec 28, 2026: replaced by the Daily Brief in brief/brief.js (Eli picked design A4). The code below stays only as a
+   fallback if that file fails to load. */
 const MB_KEY = "dh-brief-day";
 const MB_START = 6*60, MB_END = 21*60;
 const MB = { timers:[], tick:null, stage:0, raf:0 };
@@ -16312,6 +16315,7 @@ async function mbWait(test, ms){
 
 /* ---- entry points ---- */
 function mbOnUnlock(){
+  if(window.DHBrief){ window.DHBrief.auto(); return; }   // Dec 28, 2026: the Daily Brief (brief/brief.js) took over: computer only, once a day
   let seen = null; try{ seen = localStorage.getItem(MB_KEY); }catch(e){}
   if(/[?&]brief=1\b/.test(location.search) || seen !== mbDay()) mbOpen();
 }
@@ -16321,6 +16325,7 @@ const mbDay = () => new Date(Date.now() - 4*36e5).toLocaleDateString("en-CA", { 
    the page is looked at, and once a minute while it is on screen. */
 let mbBusy = false;
 async function mbDaily(){
+  if(window.DHBrief){ window.DHBrief.auto(); return; }
   if(mbBusy || document.hidden || typeof PASS === "undefined" || !PASS || !S.manifest) return;
   if($("#gate").style.display !== "none") return;
   let seen = null; try{ seen = localStorage.getItem(MB_KEY); }catch(e){}
@@ -16337,6 +16342,7 @@ document.addEventListener("visibilitychange", () => { if(document.hidden) MB.awa
 window.addEventListener("pageshow", () => mbDaily()); window.addEventListener("focus", () => mbDaily());
 setInterval(mbDaily, 60000);
 function mbOpen(){
+  if(window.DHBrief){ window.DHBrief.open(); return; }   // the Brief button and the Home sun arc open the new Daily Brief
   let root = document.getElementById("mb");
   if(!root){ root = document.createElement("div"); root.id = "mb"; root.setAttribute("role","dialog"); root.setAttribute("aria-label","Morning brief"); document.body.appendChild(root); }
   MB.timers.forEach(clearTimeout); MB.timers = []; cancelAnimationFrame(MB.raf); clearInterval(MB.tick); MB.stage = 0; MB.day = mbDay();
@@ -16887,6 +16893,7 @@ function skyArrive(){
 <script src="budget/ui.js?v=5"></script>
 <script src="reminders/store.js?v=3"></script>
 <script src="reminders/ui.js?v=3"></script>
+<script src="brief/brief.js?v=1"></script>
 <script src="link/hub.js?v=1"></script>
 <script src="link/find.js?v=1"></script>
 <script src="hub-data.js?v=3"></script>

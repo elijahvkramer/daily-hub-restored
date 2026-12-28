@@ -1,0 +1,65 @@
+/* Daily Brief, Dec 28 2026 (Eli picked "A4" on the preview page): one small pop-up, computer only, the first open of the day.
+   Sky header with three glass tiles (calendar, weather, market), the things that need him with Done and Snooze,
+   and the next few days as cards. Colors of the card follow the Hub theme; the header follows the clock. */
+#dhb{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;padding:3vh 16px;
+  background:rgba(14,16,22,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .25s ease}
+#dhb.on{opacity:1}
+#dhb .b-card{width:min(720px,100%);max-height:94vh;overflow:auto;border-radius:18px;background:var(--card,#fff);color:var(--ink,#16181D);
+  box-shadow:0 40px 90px -24px rgba(10,12,18,.6);font-family:var(--dh-font,'Plus Jakarta Sans',system-ui,sans-serif);
+  transform:translateY(14px) scale(.985);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#dhb.on .b-card{transform:none}
+#dhb svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#dhb .b-hd{position:relative;overflow:hidden;color:#fff;padding:20px 26px 18px;
+  --s1:#0C3266;--s2:#1C64A8;--s3:#3F8FCB;--sun:rgba(255,241,201,.55);background:linear-gradient(160deg,var(--s1) 0%,var(--s2) 55%,var(--s3) 100%)}
+#dhb .b-hd[data-sky="dawn"]{--s1:#140F2E;--s2:#5A3A6E;--s3:#E59A7A;--sun:rgba(255,200,150,.55)}
+#dhb .b-hd[data-sky="morning"]{--s1:#0E2A55;--s2:#1F5C93;--s3:#4E8DBB;--sun:rgba(255,226,168,.6)}
+#dhb .b-hd[data-sky="evening"]{--s1:#140F2E;--s2:#3A2358;--s3:#B0566A;--sun:rgba(255,184,107,.5)}
+#dhb .b-hd[data-sky="night"]{--s1:#040918;--s2:#0A1634;--s3:#1D3A72;--sun:rgba(232,238,255,.3)}
+#dhb .b-hd:after{content:"";position:absolute;right:-40px;top:-60px;width:220px;height:220px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,var(--sun),transparent)}
+#dhb .b-x{position:absolute;right:12px;top:12px;z-index:2;width:34px;height:34px;border-radius:50%;border:0;cursor:pointer;
+  background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center}
+#dhb .b-x svg{width:16px;height:16px}
+#dhb .b-x:hover{background:rgba(255,255,255,.26)}
+#dhb .b-dt{font-size:12.5px;font-weight:700;color:rgba(255,255,255,.75)}
+#dhb .b-gr{font:300 32px/1.05 'Sora',var(--dh-font,sans-serif);letter-spacing:-.03em;margin:4px 0 14px}
+#dhb .b-glass{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;position:relative;z-index:1}
+#dhb .b-gs{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:10px 12px;min-width:0}
+#dhb .b-gs small{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:rgba(255,255,255,.78)}
+#dhb .b-gs small svg{width:14px;height:14px;flex:none}
+#dhb .b-gs b{display:block;font:600 21px/1.15 'Sora',var(--dh-font,sans-serif);margin:6px 0 2px;overflow-wrap:anywhere}
+#dhb .b-gs span{display:block;font-size:12px;color:rgba(255,255,255,.88);line-height:1.35}
+#dhb .b-gs .neg{color:#FFC2BC}#dhb .b-gs .pos{color:#B5F5D6}
+#dhb .b-gs.ld b{opacity:.5}
+#dhb .b-bd{padding:6px 26px 16px}
+#dhb .b-lab{font-size:11.5px;font-weight:700;color:var(--muted,#8A8F96);margin:14px 0 4px;display:flex;align-items:center;gap:8px}
+#dhb .b-lab:after{content:"";flex:1;height:1px;background:var(--hairline,#EFEEE8)}
+#dhb .b-rail{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0;transition:opacity .25s,transform .25s}
+#dhb .b-rail+.b-rail{border-top:1px solid var(--hairline,#F1F0EA)}
+#dhb .b-rail.gone{opacity:0;transform:translateX(16px)}
+#dhb .b-rail>i{align-self:stretch;border-radius:4px;background:#C9C6BC}
+#dhb .b-rail.red>i{background:#D93A2F}#dhb .b-rail.amb>i{background:#E0A01E}
+#dhb .b-rail b{font-size:14.5px;display:block;line-height:1.3}
+#dhb .b-rail small{font-size:12px;color:var(--muted,#6B7177)}
+#dhb .b-rt{text-align:right;white-space:nowrap}
+#dhb .b-rt b{font:700 16px/1 'Sora',var(--dh-font,sans-serif)}
+#dhb .b-rt span{display:block;font-size:11px;font-weight:800;margin-top:4px;color:var(--muted,#6B7177)}
+#dhb .b-rail.red .b-rt span{color:#C2362B}#dhb .b-rail.amb .b-rt span{color:#9A6400}
+#dhb .b-acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+#dhb .b-acts button{font:inherit;font-size:11.5px;font-weight:700;border-radius:8px;padding:4px 11px;cursor:pointer;
+  border:1px solid var(--hairline,#E7E7E1);background:transparent;color:var(--ink,#16181D)}
+#dhb .b-acts button.do{background:var(--ink,#16181D);color:var(--card,#fff);border-color:var(--ink,#16181D)}
+#dhb .b-acts button:focus-visible,#dhb .b-go:focus-visible,#dhb .b-x:focus-visible{outline:2px solid #C8A24B;outline-offset:2px}
+#dhb .b-clear{font-size:14px;color:var(--muted,#6B7177);padding:8px 0}
+#dhb .b-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+#dhb .b-dy{border-radius:12px;background:color-mix(in srgb,#1C64A8 7%,var(--card,#fff));padding:8px 10px;font-size:12.5px;line-height:1.35;min-width:0}
+#dhb .b-dy b{display:flex;justify-content:space-between;font-size:12px;color:#1C64A8;margin-bottom:3px}
+#dhb .b-dy p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#dhb .b-dy.hot{background:color-mix(in srgb,#D93A2F 9%,var(--card,#fff))}#dhb .b-dy.hot b{color:#C2362B}
+#dhb .b-old{margin-top:10px;font-size:12.5px;color:var(--muted,#6B7177)}
+#dhb .b-ft{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 26px;border-top:1px solid var(--hairline,#EFEEE8);
+  font-size:12px;color:var(--muted,#8A8F96)}
+#dhb .b-go{font:inherit;background:var(--ink,#16181D);color:var(--card,#fff);border:0;border-radius:10px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer}
+html.dhb-lock{overflow:hidden}
+@media(max-width:600px){#dhb .b-hd,#dhb .b-bd,#dhb .b-ft{padding-left:16px;padding-right:16px}#dhb .b-gr{font-size:26px}}
+@media(prefers-reduced-motion:reduce){#dhb,#dhb .b-card,#dhb .b-rail{transition:none}}
