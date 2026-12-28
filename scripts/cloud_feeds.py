@@ -130,7 +130,7 @@ def check_news(d, errs, seen=(), log=None):
             it["published"] = p.isoformat()
             it["body"] = str(it.get("body") or "")[:900]
             it["source"] = str(it.get("source") or "")[:60]
-            if it.get("img") and not https(it["img"]): it.pop("img")
+            it.pop("img", None)                   # outside pictures can't load in the artifact (story_photos.py)
             x = {"title": it["lead"], "desc": it["body"]}
             if bn.blocked(x, rule.get("avoid")): drop(it, "blocklist"); continue
             if it["url"] in urls or it["url"] in seen_urls: drop(it, "already ran"); continue
@@ -202,77 +202,7 @@ def load_dir(folder, seen=(), log=None):
     return out, errs
 
 
-# ---------------- photos ----------------
-# The artifact blocks every outside image (its content rules allow only data: and its own files), so a story
-# has a photo only if the picture itself is inside the edition. This needs the job's network to reach the
-# publishers; under "trusted" network access every download is refused and the edition goes out without photos.
-MAX_PHOTOS, PHOTO_W = 20, 640
-NOT_A_PHOTO = re.compile(r"logo|favicon|placeholder|default[-_.]|sprite", re.I)
-
-
-class Blocked(Exception):
-    pass
-
-
-def download(url, limit=6_000_000):
-    import requests
-    try:
-        with requests.get(url, timeout=12, stream=True,
-                          headers={"User-Agent": "Mozilla/5.0 (compatible; DailyHubNews/1.0)"}) as r:
-            r.raise_for_status()
-            got = b""
-            for chunk in r.iter_content(65536):
-                got += chunk
-                if len(got) > limit: raise ValueError("too large")
-            return got
-    except requests.exceptions.ProxyError as e:
-        raise Blocked(str(e)) from e
-
-
-def page_image(url, get):
-    """The article's own share photo (og:image / twitter:image)."""
-    import html
-    from urllib.parse import urljoin
-    text = get(url).decode("utf-8", "replace")
-    for name in ("og:image", "twitter:image"):
-        for tag in re.findall(r"<meta\b[^>]*>", text, re.I):
-            if re.search(r"""(?:property|name)\s*=\s*["']""" + name + r"""["']""", tag, re.I):
-                c = re.search(r"""content\s*=\s*["']([^"']+)["']""", tag, re.I)
-                if c: return urljoin(url, html.unescape(c.group(1)))
-    return None
-
-
-def shrink(raw):
-    import io
-    from PIL import Image
-    im = Image.open(io.BytesIO(raw))
-    if im.width < 300 or im.height < 150: return None
-    im = im.convert("RGB")
-    im.thumbnail((PHOTO_W, PHOTO_W))
-    out = io.BytesIO()
-    im.save(out, "JPEG", quality=60, optimize=True, progressive=True)
-    return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
-
-
-def add_photos(edition, get=download):
-    """Replace each story's outside image address with the picture itself. Returns (photos, stories, blocked)."""
-    items = [it for s in edition["sections"] for it in s["items"]]
-    done = refused = 0
-    for it in items:
-        src = it.pop("img", None)                       # an outside address can never load in the artifact
-        if done >= MAX_PHOTOS or (refused >= 3 and not done): continue
-        try:
-            src = src or page_image(it["url"], get)
-            if not src or not https(src) or NOT_A_PHOTO.search(src): continue
-            data = shrink(get(src))
-            if data: it["img"] = data; done += 1
-        except Blocked:
-            refused += 1
-        except Exception:  # noqa: BLE001   one bad picture never stops the edition
-            pass
-    return done, len(items), bool(refused) and not done
-
-
+# ---------------- after the writes ----------------
 def verify(hub_list):
     """After the writes: today's edition must be in the hub and listed. Loud, and exit 2, if not."""
     hub = adb.from_docs(adb.load_list(hub_list)[0]).get("files") or {}
@@ -331,10 +261,6 @@ def plan(folder, hub_list, key_list, outdir):
     pub = (adb.from_docs(adb.load_list(key_list)[0]) or {}).get("pub")
     if not pub: raise SystemExit("no hub key in todos/hubkey: Eli needs to open and unlock the Daily Hub once")
     hub.setdefault("files", {})
-    for path, obj in files.items():
-        if path.startswith("data/news/"):
-            n, total, blocked = add_photos(obj)
-            print(f"  photos: {n} of {total} stories" + (" (network refused the downloads)" if blocked else ""))
     at = now_iso()
     for path, obj in files.items():
         hub["files"][key_of(path)] = {"at": at, "env": json.dumps(seal(obj, pub), separators=(",", ":"))}

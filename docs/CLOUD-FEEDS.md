@@ -43,8 +43,7 @@ fed funds and the weekly mortgage rate. One run a day is enough: `CRON_TZ=Americ
 >    ./feeds/out/writes.json "files". If a write is refused for its version, list todos/hub/f again and redo step 6 once.
 > 7. db_list todos/hub/f again (as_file true) and run `python3 scripts/cloud_feeds.py verify <that list>`. If it
 >    prints NEWS NOT PUBLISHED, redo step 6 once; if it still does, end the run by saying so, in those words.
->    Otherwise end with one log line: which files were written, how many stories the edition has and how many
->    photos. If a source failed, write the other files anyway.
+>    Otherwise end with one log line: which files were written, how many stories the edition has. If a source failed, write the other files anyway.
 > If the artifact or its database can't be reached on three runs in a row, stop this routine with pause_this_routine.
 > Make, change or start no other scheduled task.
 
@@ -58,13 +57,9 @@ relevance score. Eli's holdings can't boost stories in the cloud (they're encryp
 
 ## Photos
 
-The artifact blocks every outside image, so `plan` downloads each story's share photo, shrinks it (640 px wide
-JPEG) and puts it inside the sealed edition as a `data:` URL. That needs the job's cloud environment to reach the
-publishers. With "trusted" network access every download is refused and the edition ships without photos
-(`plan` says so). No other route: don't fetch pictures through a browser or an image proxy.
-Tested Dec 28, 2026 after Eli set his "Default" cloud environment to Full network access: a fresh run of the
-feeds job was still refused (26 of 26). That setting doesn't seem to apply to these runs; don't ask him to change
-it again.
+The artifact blocks every outside image, and the project's cloud environment can't download from publishers. A
+separate task on Eli's own "Default" environment adds them: see PHOTO-JOB.md. No other route: don't fetch
+pictures through a browser or an image proxy.
 
 ## The manifest
 

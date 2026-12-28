@@ -4273,16 +4273,23 @@ async function fetchDataFile(path){
   if(!file) throw err;
   return file.json;
 }
+/* News photos live apart from the edition (they arrive later), so they're matched in by story link each time. */
+async function addStoryPhotos(d){
+  if(!d || !window.DHHub || !window.DHHub.photos) return d;
+  const p = await window.DHHub.photos();
+  (d.sections||[]).forEach(s => (s.items||[]).forEach(it => { if(p[it.url]) it.img = p[it.url]; }));
+  return d;
+}
 async function fetchDay(kind, date){
   const key = kind+"/"+date;
-  if(S.cache[key]) return S.cache[key];
+  if(S.cache[key]) return kind === "news" ? addStoryPhotos(S.cache[key]) : S.cache[key];
   const j = await decryptEntry(await fetchDataFile(`data/${kind}/${date}.json.enc`), PASS);   // every data file is ciphertext
   // the cloud morning brief publishes the day's Brain Food / Daily Case / word on its own (data/close/<date>)
   if(kind === "calendar" && j && window.DHHub && window.__dhFire){
     try{ const c = await decryptEntry(await window.DHHub.pick(`data/close/${date}.json.enc`, null), PASS);
       if(c && typeof c === "object") j.close = { ...(j.close || {}), ...c }; }catch(e){}
   }
-  S.cache[key] = j; return j;
+  S.cache[key] = j; return kind === "news" ? addStoryPhotos(j) : j;
 }
 
 function staleCheck(kind, date){

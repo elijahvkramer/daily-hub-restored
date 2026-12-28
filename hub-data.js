@@ -123,7 +123,19 @@
   /* when each file was last published to the hub, for "updated" notes */
   async function stamp(path){ try{ const h = (await load())[keyOf(path)]; return h ? h.at : null; }catch(e){ return null; } }
 
-  window.DHHub = { pick, open, unlock, stamp, refresh(){ snapAt = 0; } };
+  /* story link -> picture, written by the photo job (scripts/story_photos.py), one entry per photo */
+  async function photos(){
+    const out = {};
+    try{
+      const files = await load();
+      Object.keys(files).filter(k => /^news_photo_\d+$/.test(k)).forEach(k => {
+        try{ const e = JSON.parse(files[k].env); if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(e.img)) out[e.url] = e.img; }catch(err){}
+      });
+    }catch(e){}
+    return out;
+  }
+
+  window.DHHub = { pick, open, unlock, stamp, photos, refresh(){ snapAt = 0; } };
   // the page may have unlocked before this file loaded (saved passphrase): make or load the key now
   const curPass = () => { try{ return (typeof PASS !== "undefined" && PASS) || null; }catch(e){ return null; } };
   if(curPass()) unlock(curPass()).catch(() => {});
