@@ -3,21 +3,27 @@
 Code: `phone.js`, loaded before the main script in `index.html`.
 
 ## Tabs
-The bottom bar (820px and narrower) has Today, Reminders, News, Budget, Health, Games and **More**.
-More holds Portfolio, Weather and Friends. Under 520px the top bar drops the "Daily Hub" wordmark text and moves
+The tab row under the header (820px and narrower) has Today, Reminders, News, Budget, Health, Games and **More**.
+More holds Portfolio, Weather and Friends. It was a fixed bottom bar until Dec 28, 2026: on Eli's iPhone it opened off screen in the Claude app until
+he scrolled to the end. Keep phone navigation and sheets anchored to the top.
+Under 520px the top bar drops the "Daily Hub" wordmark text and moves
 Lock into More, so date, search, Brief and Theme stay on screen. A new tab needs a place in the bar or in `EXTRA`.
 
-## PIN
-Phones only (iPhone or Android phone). The computer keeps the typed passphrase.
+## The phone PIN (4 digits)
+Eli asked for it, any digits, strength not a concern (Dec 28, 2026). Set, change or turn off under More on a phone;
+the computer keeps the typed passphrase.
 
-- Set, change or turn off under More, from an unlocked hub.
-- Stored: the passphrase sealed with PBKDF2(PIN, 600k), then sealed again with a non-extractable AES key kept in
-  IndexedDB. The PIN itself is never stored. Setting a PIN deletes the "Remember me" copy.
-- Five wrong PINs erase the sealed copy; the passphrase is needed. A changed passphrase also drops the PIN.
-- Lock keeps the PIN.
+**Why it lives in the database:** the Hub runs in a frame from another site inside Claude, and WebKit keeps such a
+frame's localStorage and IndexedDB in memory only (webkit.org/tracking-prevention), so nothing saved on the iPhone
+survives closing the app. A first PIN kept there failed on Eli's iPhone. Don't build device-side memory again.
 
-Limit: six digits are only a million guesses. The five-try limit is enforced by this page, so someone who copied
-the phone's stored data (or could run code on this page) is not held back by it. The passphrase is the strong lock.
-If the Claude app or iOS clears the page's storage, the PIN is gone and the passphrase works as before.
+`pin/phone` holds {salt, iv, ct, tries}: the passphrase sealed with AES-GCM under PBKDF2(PIN, 600k). Five wrong
+PINs, "Turn off PIN" or a changed passphrase delete it. **It is only as strong as four digits: anyone who can read
+the database can try all 10,000.** The setup screen says so. Claude sessions must never read, copy, back up or print
+`pin/phone`; no job needs it.
 
-Face ID was removed: Claude's app blocks passkeys inside an artifact.
+"Remember me" is hidden on iPhone and iPad for the same storage reason.
+
+## Phone notes
+`diag/phone` in the artifact database holds the last 10 phone opens (screen sizes, visible part of the frame,
+and `mark`: null means the previous open's saved data was gone). Read it with db_get before changing this again.
