@@ -54,7 +54,7 @@ Eli today and opens the Daily Hub. Its scheduled task rewrites only its data.jso
 
 ## What doesn't carry over
 
-- Face ID unlock may not work (the artifact frame can block WebAuthn): use the passphrase, with "Remember me", once per device.
+- Face ID unlock (removed Dec 28, 2026: the artifact frame blocks WebAuthn). Phones can set a 6-digit PIN instead, docs/PHONE.md.
 - Offline use, the home-screen app icon and site notifications (no service worker). Reminder alerts still come from Claude.
 - Intraday price charts (CNBC charts come back cut short through the reader); daily history comes from the saved files.
 - Outside pictures: news photos, company and game logos. Logos fall back to their emoji or letters.
