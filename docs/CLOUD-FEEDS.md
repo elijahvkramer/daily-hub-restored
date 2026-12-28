@@ -62,6 +62,9 @@ The artifact blocks every outside image, so `plan` downloads each story's share 
 JPEG) and puts it inside the sealed edition as a `data:` URL. That needs the job's cloud environment to reach the
 publishers. With "trusted" network access every download is refused and the edition ships without photos
 (`plan` says so). No other route: don't fetch pictures through a browser or an image proxy.
+Tested Dec 28, 2026 after Eli set his "Default" cloud environment to Full network access: a fresh run of the
+feeds job was still refused (26 of 26). That setting doesn't seem to apply to these runs; don't ask him to change
+it again.
 
 ## The manifest
 
