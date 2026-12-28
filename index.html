@@ -2739,6 +2739,9 @@
   .todo-card .ti-chip.overdue{background:color-mix(in srgb,var(--down) 14%,transparent);color:var(--down)}
   .ti-badge{flex-shrink:0;display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--gold-dark);cursor:pointer;padding:2px 6px;border-radius:999px;background:color-mix(in srgb,var(--gold) 12%,transparent);font-variant-numeric:tabular-nums}
   .ti-badge svg{width:12px;height:12px}
+  /* to-dos Claude added (item.addedBy === "claude"): a quiet tag, not a control */
+  .ti-by{flex-shrink:0;display:inline-flex;align-items:center;gap:4px;padding:2px 1px;font-size:11px;font-weight:600;letter-spacing:.01em;line-height:1.35;color:var(--muted);white-space:nowrap;cursor:default}
+  .ti-by svg{width:9px;height:9px;flex-shrink:0;color:var(--gold-dark)}
   .todo-card .ti-kind{padding:6px 7px;border:none;background:transparent;gap:0;border-radius:999px;color:var(--muted)}
   .todo-card .ti-kind i{width:8px;height:8px}
   .todo-card .ti-kind-urgent{background:transparent;border:none}
@@ -6461,6 +6464,7 @@ function todoRowsHTML(items){
     const CARET = `<svg class="ti-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
     const badges = (hasNote ? `<span class="ti-badge ti-badge-note" data-action="note-toggle" title="Show note">${IC.note}Note${CARET}</span>` : "")
       + (subTotal ? `<span class="ti-badge ti-badge-sub${subDone===subTotal?" all":""}" data-action="sub-toggle" title="Show checklist">${IC.list}${subDone}/${subTotal}${CARET}</span>` : "");
+    const byClaude = t.addedBy === "claude" ? `<span class="ti-by"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c.9 5.6 4.4 9.1 10 10-5.6.9-9.1 4.4-10 10-.9-5.6-4.4-9.1-10-10C7.6 11.1 11.1 7.6 12 2Z"/></svg>Added by Claude</span>` : "";
     const moveTo = (t.list==="work"?"work":"personal")==="work" ? "personal" : "work";
     const pending = pendingComplete.get(t.id);
     const checkedPending = !!pending;
@@ -6479,7 +6483,7 @@ function todoRowsHTML(items){
       : "";
     const arriving = todoMoving.get(t.id) === kind;
     if(arriving) setTimeout(() => todoMoving.delete(t.id), 900);
-    const metaHTML = (dueField || badges) ? `<div class="ti-meta">${dueField}${badges}</div>` : "";
+    const metaHTML = (dueField || badges || byClaude) ? `<div class="ti-meta">${dueField}${badges}${byClaude}</div>` : "";
     return `${divider}<div class="todo-item tk-${kind}${checkedPending?" ti-checked":""}${arriving?" ti-arriving":""}${noteOn?" note-open":""}${subOn?" sub-open":""}" data-id="${esc(t.id)}" data-kind="${kind}">
       <div class="ti-main">
         <span class="ti-drag" title="Drag to reorder">⠿</span>
@@ -17208,7 +17212,7 @@ function skyArrive(){
     restore(historyId){
       const e = (todosState.history || []).find(h => h.id === historyId); if(!e) return;
       // deterministic id, so restoring the same entry on two devices gives one item, not two
-      enqueue("todos", { t: "todo.restore", historyId, item: { id: "r" + historyId, text: e.text, kind: e.kind === "chill" ? "chill" : "urgent", list: e.list === "work" ? "work" : "personal", done: false } });
+      enqueue("todos", { t: "todo.restore", historyId, item: { id: "r" + historyId, text: e.text, kind: e.kind === "chill" ? "chill" : "urgent", list: e.list === "work" ? "work" : "personal", done: false, ...(e.addedBy ? { addedBy: e.addedBy } : {}) } });
     },
     reorder(orderedIds){ if(Array.isArray(orderedIds) && orderedIds.length) enqueue("todos", { t: "todo.reorder", ids: orderedIds.slice() }); }
   };

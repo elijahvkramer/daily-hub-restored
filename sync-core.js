@@ -102,7 +102,7 @@
       if(!it) return;
       d.items = d.items.filter(t => t.id !== o.itemId);
       d.history = arr(d.history).filter(h => h.id !== it.id);
-      d.history.unshift({ id: it.id, text: it.text, kind: kindOf(it.kind), list: listOf(it.list), doneAt: o.at || new Date().toISOString() });
+      d.history.unshift({ id: it.id, text: it.text, kind: kindOf(it.kind), list: listOf(it.list), doneAt: o.at || new Date().toISOString(), ...(it.addedBy ? { addedBy: it.addedBy } : {}) });
       d.history = d.history.slice(0, HISTORY_CAP);
     },
     "todo.patch"(d, o){
