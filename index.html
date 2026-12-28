@@ -215,6 +215,7 @@
 
   /* ---------- news: newspaper front page ---------- */
   .np-serif{font-family:Georgia,'Times New Roman',serif}
+  .np-stale{margin:0 0 10px;padding:10px 14px;border-radius:12px;background:#8a2f10;color:#fff;font-size:13px;font-weight:700;text-align:center}
   .np-masthead{text-align:center;padding:20px 20px 14px;border-bottom:3px double var(--ink);background:var(--card);border-radius:14px 14px 0 0;border:1px solid var(--hairline);border-bottom:3px double var(--ink)}
   .np-masthead .np-tagline{display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
   .np-masthead .np-name{font-family:Georgia,serif;font-size:clamp(30px,6vw,46px);font-weight:900;letter-spacing:.01em;margin:8px 0 5px;line-height:1}
@@ -4578,6 +4579,18 @@ async function runFig(){
 }
 
 let newsState = { d:null, view:"front" };
+/* Eli, Dec 28, 2026: the tab sat on a six-day-old edition without saying so. When the newest edition is more
+   than a day old (or still yesterday's after 8 AM Central), say it at the top of News. */
+function newsStaleNote(){
+  const latest = (S.manifest?.news || [])[0];
+  if(!latest || S.date.news !== latest) return "";          // an older edition he picked himself
+  const now = new Date();
+  const today = now.toLocaleDateString("en-CA",{timeZone:"America/Chicago"});
+  const hour = Number(now.toLocaleString("en-US",{timeZone:"America/Chicago",hour:"2-digit",hourCycle:"h23"}));
+  const age = Math.round((Date.parse(today) - Date.parse(latest)) / 86400000);
+  if(!(age > 1 || (age === 1 && hour >= 8))) return "";
+  return `<div class="np-stale" role="status">Out of date: the newest edition here is from ${esc(niceDate(latest))}.</div>`;
+}
 async function renderNews(d){
   $("#heroEyebrow").textContent = NICE.news;
   $("#heroTitle").textContent = "The Front Page";
@@ -4599,7 +4612,7 @@ async function renderNews(d){
      brief." The Newsroom is that -- a permanent nav stop, not a buried search box. */
   nav += `<button data-nv="desk" class="np-nav-desk">\u2726 Newsroom</button>`;
 
-  p.innerHTML = `<div class="np-masthead">
+  p.innerHTML = `${newsStaleNote()}<div class="np-masthead">
       <div class="np-tagline"><span>${esc(dateLabel)}</span><span>Private Edition</span></div>
       <div class="np-name">The Daily Hub</div>
       <div class="np-edition">Global &amp; U.S. Roundup · Evening Wire</div>

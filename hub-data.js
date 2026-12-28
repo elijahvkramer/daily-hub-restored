@@ -48,14 +48,29 @@
     return m;
   }
 
+  /* The dates that really have a hub file. Several jobs rewrite the manifest on their own schedules, and one
+     that knew nothing about news dropped every news date (Dec 23-28, 2026: the News tab sat on Dec 22 while
+     new editions arrived daily). So the files themselves are the record, whatever the manifest says. */
+  const DATED = /^data_(market|news|calendar)_(\d{4})_(\d\d)_(\d\d)_json_enc$/;
+  function datesFromFiles(files){
+    const out = { market: [], news: [], calendar: [] }; let at = "";
+    Object.keys(files).forEach(k => {
+      const m = DATED.exec(k); if(!m) return;
+      out[m[1]].push(`${m[2]}-${m[3]}-${m[4]}`);
+      if((files[k].at || "") > at) at = files[k].at;
+    });
+    if(at) out.updated = at;
+    return out;
+  }
+
   /* file = {json, at} from GitHub Pages (or null if missing). Returns the JSON to use. */
   async function pick(path, file){
     // before Firebase is up (the lock screen), never hold the page: use the file, warm the cache
-    if(file && !window.__dhFire && !snap){ load().catch(() => {}); return file.json; }
+    if(file && !window.__dhFire && !snap && path !== "data/manifest.json"){ load().catch(() => {}); return file.json; }
     let hub = null;
     try{ hub = (await load())[keyOf(path)] || null; }catch(e){}
     let hj = null; try{ hj = hub ? JSON.parse(hub.env) : null; }catch(e){}
-    if(path === "data/manifest.json") return mergeManifest(file && file.json, hj);
+    if(path === "data/manifest.json") return mergeManifest(mergeManifest(file && file.json, hj), datesFromFiles(await load()));
     // the hub copy wins whenever it exists: GitHub Pages stamps every file with the last deploy time,
     // so a file's date says nothing about its data. Only jobs that run reliably publish to the hub.
     if(hj) return hj;

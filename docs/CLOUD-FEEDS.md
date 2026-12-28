@@ -41,8 +41,10 @@ fed funds and the weekly mortgage rate. One run a day is enough: `CRON_TZ=Americ
 >    repeated stories itself and says why; fix only what it marks with "!", and drop a story rather than guess.
 > 6. `python3 scripts/cloud_feeds.py plan ./feeds <hub list> <hubkey list> ./feeds/out`, then db_write_files with
 >    ./feeds/out/writes.json "files". If a write is refused for its version, list todos/hub/f again and redo step 6 once.
-> 7. End with one log line: which files were written and how many stories the edition has. If a source failed,
->    write the other files anyway.
+> 7. db_list todos/hub/f again (as_file true) and run `python3 scripts/cloud_feeds.py verify <that list>`. If it
+>    prints NEWS NOT PUBLISHED, redo step 6 once; if it still does, end the run by saying so, in those words.
+>    Otherwise end with one log line: which files were written, how many stories the edition has and how many
+>    photos. If a source failed, write the other files anyway.
 > If the artifact or its database can't be reached on three runs in a row, stop this routine with pause_this_routine.
 > Make, change or start no other scheduled task.
 
@@ -53,6 +55,18 @@ highlights, TV listings), the team named in the headline for My Teams stories, n
 editions (kept as `news_seen` in the hub: headlines and links only), and at most 4 / 4 / 5 / 4 / 3 / 3 stories per
 section (Military, Politics, Business, Tech, World, Random), 2 per team and 4 general in Sports, ranked by the same
 relevance score. Eli's holdings can't boost stories in the cloud (they're encrypted), which v4 did on the Mac.
+
+## Photos
+
+The artifact blocks every outside image, so `plan` downloads each story's share photo, shrinks it (640 px wide
+JPEG) and puts it inside the sealed edition as a `data:` URL. That needs the job's cloud environment to reach the
+publishers. With "trusted" network access every download is refused and the edition ships without photos
+(`plan` says so). No other route: don't fetch pictures through a browser or an image proxy.
+
+## The manifest
+
+`todos/hub` has one manifest and two writers on different schedules. The page now also reads the news, market and
+calendar dates straight from the file names, and `hub_bridge.py` joins the two copies instead of replacing one.
 
 ## Sources
 

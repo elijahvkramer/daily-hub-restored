@@ -9,6 +9,7 @@ fetchDataFile() then prefers these hub copies over the old files.
 
   python3 scripts/cloud_feeds.py check <dir> [<hub list file>]   (with the hub list it also drops repeats)
   python3 scripts/cloud_feeds.py plan <dir> <hub list file> <hubkey list file> <outdir>
+  python3 scripts/cloud_feeds.py verify <hub list file>   (after writing: exits 2 if today's news isn't there)
   python3 scripts/cloud_feeds.py cnbc <file of Parallel web_fetch results JSON>   (prints rates.json rows)
 
 <dir> holds any of sports.json, rates.json, news.json (a missing file is skipped). <hub list file> and
@@ -201,6 +202,95 @@ def load_dir(folder, seen=(), log=None):
     return out, errs
 
 
+# ---------------- photos ----------------
+# The artifact blocks every outside image (its content rules allow only data: and its own files), so a story
+# has a photo only if the picture itself is inside the edition. This needs the job's network to reach the
+# publishers; under "trusted" network access every download is refused and the edition goes out without photos.
+MAX_PHOTOS, PHOTO_W = 20, 640
+NOT_A_PHOTO = re.compile(r"logo|favicon|placeholder|default[-_.]|sprite", re.I)
+
+
+class Blocked(Exception):
+    pass
+
+
+def download(url, limit=6_000_000):
+    import requests
+    try:
+        with requests.get(url, timeout=12, stream=True,
+                          headers={"User-Agent": "Mozilla/5.0 (compatible; DailyHubNews/1.0)"}) as r:
+            r.raise_for_status()
+            got = b""
+            for chunk in r.iter_content(65536):
+                got += chunk
+                if len(got) > limit: raise ValueError("too large")
+            return got
+    except requests.exceptions.ProxyError as e:
+        raise Blocked(str(e)) from e
+
+
+def page_image(url, get):
+    """The article's own share photo (og:image / twitter:image)."""
+    import html
+    from urllib.parse import urljoin
+    text = get(url).decode("utf-8", "replace")
+    for name in ("og:image", "twitter:image"):
+        for tag in re.findall(r"<meta\b[^>]*>", text, re.I):
+            if re.search(r"""(?:property|name)\s*=\s*["']""" + name + r"""["']""", tag, re.I):
+                c = re.search(r"""content\s*=\s*["']([^"']+)["']""", tag, re.I)
+                if c: return urljoin(url, html.unescape(c.group(1)))
+    return None
+
+
+def shrink(raw):
+    import io
+    from PIL import Image
+    im = Image.open(io.BytesIO(raw))
+    if im.width < 300 or im.height < 150: return None
+    im = im.convert("RGB")
+    im.thumbnail((PHOTO_W, PHOTO_W))
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=60, optimize=True, progressive=True)
+    return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
+
+
+def add_photos(edition, get=download):
+    """Replace each story's outside image address with the picture itself. Returns (photos, stories, blocked)."""
+    items = [it for s in edition["sections"] for it in s["items"]]
+    done = refused = 0
+    for it in items:
+        src = it.pop("img", None)                       # an outside address can never load in the artifact
+        if done >= MAX_PHOTOS or (refused >= 3 and not done): continue
+        try:
+            src = src or page_image(it["url"], get)
+            if not src or not https(src) or NOT_A_PHOTO.search(src): continue
+            data = shrink(get(src))
+            if data: it["img"] = data; done += 1
+        except Blocked:
+            refused += 1
+        except Exception:  # noqa: BLE001   one bad picture never stops the edition
+            pass
+    return done, len(items), bool(refused) and not done
+
+
+def verify(hub_list):
+    """After the writes: today's edition must be in the hub and listed. Loud, and exit 2, if not."""
+    hub = adb.from_docs(adb.load_list(hub_list)[0]).get("files") or {}
+    today = datetime.datetime.now(CT).date().isoformat()
+    try: listed = json.loads(hub["data_manifest_json"]["env"]).get("news") or []
+    except Exception: listed = []  # noqa: BLE001
+    missing = []
+    if key_of(f"data/news/{today}.json.enc") not in hub: missing.append("the edition file")
+    if today not in listed: missing.append("its date in the manifest")
+    if missing:
+        have = sorted(k[10:20].replace("_", "-") for k in hub if k.startswith("data_news_"))
+        print(f"NEWS NOT PUBLISHED for {today}: missing {' and '.join(missing)}. "
+              f"Newest edition in the hub: {have[-1] if have else 'none'}.")
+        return 2
+    print(f"news ok: {today} is in the hub and listed")
+    return 0
+
+
 # ---------------- sealing (same envelope as hub_lib.seal) ----------------
 def seal(obj, pub_der_b64):
     from cryptography.hazmat.primitives import hashes, serialization
@@ -241,11 +331,17 @@ def plan(folder, hub_list, key_list, outdir):
     pub = (adb.from_docs(adb.load_list(key_list)[0]) or {}).get("pub")
     if not pub: raise SystemExit("no hub key in todos/hubkey: Eli needs to open and unlock the Daily Hub once")
     hub.setdefault("files", {})
+    for path, obj in files.items():
+        if path.startswith("data/news/"):
+            n, total, blocked = add_photos(obj)
+            print(f"  photos: {n} of {total} stories" + (" (network refused the downloads)" if blocked else ""))
     at = now_iso()
     for path, obj in files.items():
         hub["files"][key_of(path)] = {"at": at, "env": json.dumps(seal(obj, pub), separators=(",", ":"))}
         print(f"  sealed {path}")
     news = [p for p in files if p.startswith("data/news/")]
+    if not news:
+        print("  !! NO NEWS EDITION IN THIS RUN")
     if news:
         mk = key_of("data/manifest.json"); cur = hub["files"].get(mk)
         m = json.loads(cur["env"]) if cur else {}
@@ -299,6 +395,8 @@ if __name__ == "__main__":
         print(f"{len(f)} file(s) pass: {', '.join(f)}"); sys.exit(1 if e else 0)
     if a[:1] == ["plan"] and len(a) == 5:
         sys.exit(plan(*a[1:]))
+    if a[:1] == ["verify"] and len(a) == 2:
+        sys.exit(verify(a[1]))
     if a[:1] == ["cnbc"] and len(a) == 2:
         cnbc(a[1]); sys.exit(0)
     print(__doc__); sys.exit(2)
