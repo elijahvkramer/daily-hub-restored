@@ -845,17 +845,10 @@
   /* click-to-complete: clicking the row plays a quick fade/shrink, then the
      item is removed (the X stays an instant, no-animation delete) */
   .todo-item{border-bottom:1px solid var(--hairline);transition:opacity .35s ease,transform .35s ease}
-  /* urgent <-> chill: the row closes where it was and opens where it lands, so the list
-     reflows instead of snapping (Eli, Sep 2026) */
-  .todo-item.ti-leaving{transition:height .24s cubic-bezier(.4,0,.2,1),opacity .2s ease,transform .24s ease,margin .24s ease;pointer-events:none;border-bottom-color:transparent}
-  .todo-item.ti-leaving.ti-down{transform:translateY(10px)}
-  .todo-item.ti-leaving.ti-up{transform:translateY(-10px)}
-  .todo-item.ti-arriving{animation:tiSlideIn .46s cubic-bezier(.16,1,.3,1) both}
-  .todo-item.ti-arriving::after{content:"";position:absolute;inset:0;border-radius:10px;pointer-events:none;
-    background:color-mix(in srgb, var(--accent, var(--gold)) 18%, transparent);animation:tiFlash .9s ease-out forwards}
-  @keyframes tiSlideIn{from{opacity:0;transform:translateY(-14px);max-height:0}40%{opacity:1}to{opacity:1;transform:none;max-height:400px}}
-  @keyframes tiFlash{from{opacity:1}to{opacity:0}}
-  @media(prefers-reduced-motion:reduce){.todo-item.ti-arriving,.todo-item.ti-arriving::after{animation:none}}
+  /* urgent <-> chill: the row glides from its old place to its new one and the rows around it slide
+     to make room (keyed FLIP in todoFlipRender, Dec 2026). The moving row rides above the others. */
+  .todo-item.ti-gliding{z-index:3}
+  .ti-divider-ghost{position:absolute;left:0;right:0;margin:0!important;pointer-events:none}
   .todo-item:last-child{border-bottom:none}
   .todo-item.ti-completing{opacity:0;transform:scale(.97) translateX(8px)}
   /* checked-but-undoable: a 3s grace window after clicking a row, before it
@@ -6415,8 +6408,94 @@ function subChecklistHTML(subitems, itemId, subdone){
   return `${head}<div class="ti-sub-list">${rows}</div><form class="ti-sub-add" data-action="sub-add"><input type="text" placeholder="Add item…" maxlength="140" autocomplete="off"><button type="submit" aria-label="Add">+</button></form>${doneBlock}`;
 }
 
-/* id -> the list it is moving into, set for the length of one urgent/chill transition */
-const todoMoving = new Map();
+/* Urgent <-> chill (Eli, Dec 2026: "fix the animation on the to do lists when switching something
+   from urgent to chill"). The old version collapsed the row, waited, re-rendered and grew it back in
+   the other group, but a later .todo-card rule dropped the height transition (so the gap snapped
+   shut), the grow-in jumped the rows below it, and the second re-render (the saved copy coming
+   back) restarted the slide-in, so the row blinked twice. Now it is a keyed FLIP: note where every
+   row and group label sits on screen, let the list re-render, then start each one from its old spot
+   and glide it to the new one. The row that changed groups slides past the others, on top, with a
+   soft glow that fades. A re-render while things are still moving picks up from where each row is
+   drawn right then, so the motion never restarts or jumps. */
+const TODO_FLIP_MS = 520;
+let todoFlip = null;   // { id, until, at } for one urgent/chill move
+function todoFlipKey(el){ return el.dataset.id ? "t:" + el.dataset.id : "d:" + el.dataset.div; }
+function todoFlipRender(wrap, render){
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const now = Date.now();
+  if(reduce || !todoFlip || now > todoFlip.until || typeof wrap.animate !== "function"){ render(); return; }
+  const SEL = ".todo-item[data-id], .ti-divider[data-div]";
+  const z = dhZ();
+  const box0 = wrap.getBoundingClientRect();
+  const first = new Map();
+  wrap.querySelectorAll(SEL).forEach(el => {
+    const r = el.getBoundingClientRect();
+    first.set(todoFlipKey(el), { top: r.top, el, html: el.dataset.div ? el.outerHTML : "", h: r.height, op: parseFloat(getComputedStyle(el).opacity) || 1 });
+  });
+  render();
+  const left = Math.max(200, todoFlip.until - now);
+  const ease = "cubic-bezier(.22,.9,.26,1)";
+  const seen = new Set();
+  wrap.querySelectorAll(SEL).forEach(el => {
+    const k = todoFlipKey(el), f = first.get(k);
+    seen.add(k);
+    if(!f){ el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.min(left, 320), delay: Math.min(120, left / 3), easing: "ease-out", fill: "backwards" }); return; }
+    const dy = (f.top - el.getBoundingClientRect().top) / z;
+    const mover = el.dataset.id === todoFlip.id;
+    const op1 = parseFloat(getComputedStyle(el).opacity) || 1;
+    if(Math.abs(f.op - op1) > .01 && !mover) el.animate([{ opacity: f.op }, { opacity: op1 }], { duration: Math.min(left, 260), easing: "ease-out" });
+    if(Math.abs(dy) >= 0.5){
+      const kf = mover
+        ? [{ transform: `translateY(${dy}px) scale(1.012)`, boxShadow: "0 8px 22px rgba(20,30,50,.14)" },
+           { transform: `translateY(${dy * 0.45}px) scale(1.018)`, boxShadow: "0 10px 26px rgba(20,30,50,.16)", offset: .45 },
+           { transform: "none", boxShadow: "0 0 0 rgba(20,30,50,0)" }]
+        : [{ transform: `translateY(${dy}px)` }, { transform: "none" }];
+      if(mover) el.classList.add("ti-gliding");
+      const a = el.animate(kf, { duration: left, easing: ease });
+      if(mover){ const done = () => el.classList.remove("ti-gliding"); a.onfinish = done; a.oncancel = done; }
+    }
+    if(mover){
+      /* the moving row carries the card's own surface so the rows it passes don't show through it,
+         lit with a soft glow that fades out once it has landed; one clock across re-renders
+         (a negative delay starts it part way through) */
+      const c = todoGlideColors(el);
+      el.animate([{ backgroundColor: c.lit }, { backgroundColor: c.solid, offset: .5 }, { backgroundColor: c.clear }],
+        { duration: 1000, delay: -(now - todoFlip.at), easing: "ease-out" });
+    }
+  });
+  // a group label that went away (last item left its group) fades out where it stood
+  first.forEach((f, k) => {
+    if(seen.has(k) || !f.html) return;
+    if(getComputedStyle(wrap).position === "static") wrap.style.position = "relative";
+    const box = wrap.getBoundingClientRect();
+    const tmp = document.createElement("div"); tmp.innerHTML = f.html;
+    const g = tmp.firstElementChild; if(!g) return;
+    g.classList.add("ti-divider-ghost"); g.removeAttribute("data-div");
+    g.style.top = ((f.top - box.top) / z - (box0.top - box.top) / z) + "px";
+    wrap.appendChild(g);
+    const a = g.animate([{ opacity: f.op }, { opacity: 0 }], { duration: Math.min(left, 200), easing: "ease-out", fill: "forwards" });
+    a.onfinish = () => g.remove();
+  });
+}
+let todoGlideCache = null;
+function todoGlideColors(el){
+  if(todoGlideCache) return todoGlideCache;
+  const rgba = str => { const m = String(str).match(/rgba?\(([^)]+)\)/); if(!m) return null; const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; };
+  let surf = null;
+  for(let a = el.parentElement; a && !surf; a = a.parentElement){ const c = rgba(getComputedStyle(a).backgroundColor); if(c && c.a > .05) surf = c; }
+  surf = surf || { r: 255, g: 255, b: 255, a: 1 };
+  const prev = el.style.backgroundColor;
+  el.style.backgroundColor = "color-mix(in srgb, var(--accent, var(--gold)) 100%, transparent)";
+  const gold = rgba(getComputedStyle(el).backgroundColor) || { r: 201, g: 162, b: 74 };
+  el.style.backgroundColor = prev;
+  const k = .2, mix = (x, y) => Math.round(x * (1 - k) + y * k);
+  const al = Math.max(surf.a, .97);
+  return (todoGlideCache = {
+    lit: `rgba(${mix(surf.r, gold.r)},${mix(surf.g, gold.g)},${mix(surf.b, gold.b)},${al})`,
+    solid: `rgba(${surf.r},${surf.g},${surf.b},${al})`,
+    clear: `rgba(${surf.r},${surf.g},${surf.b},0)`
+  });
+}
 function todoRowsHTML(items){
   const list = items || [];
   const ready = !!(window.__todosApi && window.__todosApi.isReady());
@@ -6469,12 +6548,10 @@ function todoRowsHTML(items){
     // rebuilt, so it always finishes exactly when the row actually disappears.
     const undoElapsedMs = pending ? Math.max(0, Date.now() - pending.startedAt) : 0;
     const divider = firstChillIdx > 0
-      ? (i === 0 ? `<div class="ti-divider"><span>Urgent</span></div>` : (i === firstChillIdx ? `<div class="ti-divider"><span>Chill</span></div>` : ""))
+      ? (i === 0 ? `<div class="ti-divider" data-div="urgent"><span>Urgent</span></div>` : (i === firstChillIdx ? `<div class="ti-divider" data-div="chill"><span>Chill</span></div>` : ""))
       : "";
-    const arriving = todoMoving.get(t.id) === kind;
-    if(arriving) setTimeout(() => todoMoving.delete(t.id), 900);
     const metaHTML = (dueField || badges || byClaude) ? `<div class="ti-meta">${dueField}${badges}${byClaude}</div>` : "";
-    return `${divider}<div class="todo-item tk-${kind}${checkedPending?" ti-checked":""}${arriving?" ti-arriving":""}${noteOn?" note-open":""}${subOn?" sub-open":""}" data-id="${esc(t.id)}" data-kind="${kind}">
+    return `${divider}<div class="todo-item tk-${kind}${checkedPending?" ti-checked":""}${noteOn?" note-open":""}${subOn?" sub-open":""}" data-id="${esc(t.id)}" data-kind="${kind}">
       <div class="ti-main">
         <span class="ti-drag" title="Drag to reorder">⠿</span>
         <span class="ti-check">✓</span>
@@ -6534,7 +6611,9 @@ function rerenderTodoWrap(root){
   const wrap = root.querySelector("#todosInlineWrap");
   if(!wrap) return;
   const items = (window.__todosApi ? window.__todosApi.getState().items : []) || [];
-  wrap.innerHTML = todoRowsHTML(itemsForList(items, getActiveTodoList()));
+  /* through the FLIP too: the reminder bells redraw the rows right after a change (link/hub.js),
+     and a plain redraw there used to cut the urgent/chill move short */
+  todoFlipRender(wrap, () => { wrap.innerHTML = todoRowsHTML(itemsForList(items, getActiveTodoList())); });
 }
 
 /* Ticking a checklist item: the row slides to its new place (unchecked above checked) first, then
@@ -6631,14 +6710,10 @@ function wireTodoRows(root){
          group. */
       const now = item.dataset.kind === "chill" ? "chill" : "urgent";
       const to = now === "chill" ? "urgent" : "chill";
-      todoMoving.set(id, to);
-      const h = item.getBoundingClientRect().height;
-      item.style.height = h + "px"; item.style.overflow = "hidden";
-      item.classList.add("ti-leaving", to === "chill" ? "ti-down" : "ti-up");
-      requestAnimationFrame(() => { item.style.height = "0px"; item.style.opacity = "0"; item.style.marginTop = "0"; });
-      const commit = () => { if(window.__todosApi) window.__todosApi.setKind(id, to); };
-      if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) commit();
-      else setTimeout(commit, 240);
+      /* Dec 2026: the write re-renders the list at once; todoFlipRender (in refreshTodoCards)
+         slides every row from where it was to where it lands, the moved row gliding over. */
+      todoFlip = { id, until: Date.now() + TODO_FLIP_MS, at: Date.now() };
+      if(window.__todosApi) window.__todosApi.setKind(id, to);
     } else if(action === "note-toggle" || action === "sub-toggle"){
       /* opened in place (no list re-render) so the panel can slide */
       const isNote = action === "note-toggle";
@@ -6970,7 +7045,7 @@ function refreshTodoCards(root, state, prevState){
     positionListSlider(root, true);
   } else if(changed){
     const wrap = root.querySelector("#todosInlineWrap");
-    if(wrap) wrap.innerHTML = todoRowsHTML(viewItems);
+    if(wrap) todoFlipRender(wrap, () => { wrap.innerHTML = todoRowsHTML(viewItems); });
     wireTodoRows(root);
     wireTodoDrag(root);
     updateTodoBadge(root, viewItems);
