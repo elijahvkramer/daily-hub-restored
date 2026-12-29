@@ -309,10 +309,17 @@ def radar(rem, todos, t=None, morning=True):
     return sorted(out, key=lambda x: (x["rank"], x["sort"]))
 
 
+def autopaid(it):
+    """Eli, Dec 29 2026: every bill and subscription is on autopay; only rent is paid by hand. A bill reminder from
+    Budget for anything else is never posted."""
+    return (it.get("link") or {}).get("t") == "bill" and not re.search(r"\brent\b", it.get("text") or "", re.I)
+
+
 def due_alerts(rem, now):
     fire, overdue = [], []
     for it in live(rem["items"]):
         if it.get("done") or not it.get("due"): continue
+        if autopaid(it): continue
         sent = set(it.get("sent") or [])
         hit = [(k, w, d) for k, w, d in alert_points(it) if w <= now and k not in sent and w >= now - dt.timedelta(days=3)]
         if hit:   # only the latest alert matters ("due today" beats "due tomorrow"); all of them get marked

@@ -55,9 +55,12 @@ const QUIET = new Set(['debt', 'medical', 'betting']);           // name never l
 const BILL_CATS = new Set(['housing', 'debt', 'insurance']);     // guessed bills worth a heads-up (subscriptions are not)
 const REPEAT = { month: 'monthly', year: 'yearly', week: 'weekly' };
 const billText = r => QUIET.has(r.c) ? (r.c === 'debt' ? 'Loan payment due' : 'A bill is due') : /^rent\b/i.test(r.n) ? 'Pay rent' : `Pay ${r.n}`;
+/* Eli, Dec 29 2026: every bill and subscription is on autopay (loans, renters insurance, Tesla...); only rent is paid by
+   hand. So only rent becomes a "pay" reminder. */
+const PAID_BY_HAND = r => r.c === 'housing' || /\brent\b/i.test(r.n || '');
 function bills(b, t){
   return b.recurring.filter(r => r.active && isDay(r.next) && gap(t, r.next) >= 0 && gap(t, r.next) <= 31
-    && (r.bill || (BILL_CATS.has(r.c) && r.steady && r.count >= 2)));
+    && (r.bill || (BILL_CATS.has(r.c) && r.steady && r.count >= 2)) && PAID_BY_HAND(r));
 }
 /* credit lines on an Amex statement -> which tracked credit they are */
 const PERK_RX = { resy: /resy/i, digital: /digital ent/i, dining: /dining/i, walmart: /walmart/i, oura: /oura/i, clear: /\bclear\b/i,

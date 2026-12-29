@@ -31,7 +31,10 @@ the day> --time 09:00 --why "<one line>"`. It closes on its own when the to-do i
 Worth raising: birthdays and anniversaries a week or so out (gift, card, text), double-bookings, an event that needs prep
 or a booking (travel, drill weekends, client meetings, dinners), holidays coming with nothing planned with Brooklyn,
 year-end or deadline-tied money moves that match his to-dos, and a to-do that a calendar event makes urgent.
-Not worth raising: anything already on the tab as a dated reminder, rhythm or credit; ideas he dismissed
+Not worth raising: payments. Every bill and subscription is on autopay (loans, renters insurance, Tesla items,
+streaming, gym, Walmart+, Uber One); only rent is paid by hand (Eli, Dec 29, 2026). Never post or suggest "pay X" for
+anything but rent. A renewal is worth a line only as a keep-or-cancel decision, never as a payment. Amex credits are
+benefits to use, not bills: keep those. Also not worth raising: anything already on the tab as a dated reminder, rhythm or credit; ideas he dismissed
 (state `dismissed`: also skip ideas of the same kind and subject for 30 days); anything about health, money balances or
 other people's private matters (the record can be read by anyone with the site's public key).
 

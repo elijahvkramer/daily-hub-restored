@@ -30,7 +30,7 @@ A reminder (`reminders.items.<id>`) or an idea (`reminders.smart.<id>`) can carr
 | Checking that reminder off finishes the to-do (8 seconds later, so Undo still works). | | site |
 | Claude can tie a reminder to a to-do with no due date (`links.py remind-todo`). It closes with the to-do. | `t_<to-do id>`, `auto:false` | links.py |
 | A to-do with its own open reminder is left off Radar's "Sitting on your list" and the check's to-do nudge. | | site + reminders.py |
-| A Budget bill due in the next 31 days becomes a repeating reminder (heads-up 2 days before and on the day). Bills he entered always count; guessed ones only for rent, loans and insurance (subscriptions don't). A reminder he already had for the same thing within 4 days (like "Pay rent") gets the link instead of a second copy. | `b_<hash>` | site |
+| A Budget bill due in the next 31 days becomes a repeating reminder (heads-up 2 days before and on the day). Only rent: Eli said on Dec 29, 2026 that every other bill and subscription is on autopay (loans, renters insurance, Tesla), so those never become payment reminders. A reminder he already had for the same thing within 4 days (like "Pay rent") gets the link instead of a second copy. | `b_<hash>` | site |
 | A charge Budget flags as much bigger than usual, or as charged twice, in the last 21 days becomes one Radar idea with "Open in Budget". | `s_bg-<hash>` | site |
 | An Amex credit line on a Platinum or Gold statement marks that credit used for its period (Credits shows "seen on your statement"). | perks `used` + `seenOn` | site |
 | Any Radar idea can become a to-do ("Add to to-dos"). | | site |
