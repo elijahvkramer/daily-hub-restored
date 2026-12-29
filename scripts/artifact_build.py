@@ -1,14 +1,12 @@
 """Make the Claude-artifact copy of the Daily Hub from this repo (Dec 2026). See docs/ARTIFACT.md.
    python3 scripts/artifact_build.py <outdir>
-Copies the site files, leaves out what an artifact can't use (service worker, server scripts, key files, the three
-NYT game logos), and patches index.html: artifact/net.js first in <head> (outside requests and Claude), an import map
+Copies the site files, leaves out what an artifact can't use (service worker, server scripts, key files), and patches index.html: artifact/net.js first in <head> (outside requests and Claude), an import map
 for three.js (Health's 3D body), and the Firebase imports pointed at artifact/fire.js (the artifact's database).
 Then publish <outdir> with publish_files (slug in docs/ARTIFACT.md)."""
 import os, re, shutil, subprocess, sys
 
 SKIP_DIRS = {"scripts", "docs", ".git", ".github", "data/todo-queue"}
-SKIP_FILES = {"sw.js", "manifest.webmanifest", "icon-wordle.png", "icon-strands.png", "icon-connections.png",
-              "AUDIT.md", "RECOVERY.md", ".gitignore", ".nojekyll", "health/body3d.js"}
+SKIP_FILES = {"sw.js", "manifest.webmanifest", "AUDIT.md", "RECOVERY.md", ".gitignore", ".nojekyll", "health/body3d.js"}
 
 
 def main(out):
@@ -33,8 +31,6 @@ def main(out):
     for mod, name in (("firebase-app", "A"), ("firebase-auth", "AU"), ("firebase-firestore", "F")):
         rep('import(`https://www.gstatic.com/firebasejs/${FB_V}/' + mod + '.js`)', f'import("./artifact/fire.js").then(m => m.{name})')
     rep('if("serviceWorker" in navigator){', 'if(false && "serviceWorker" in navigator){')
-    for nm in ("icon-wordle.png", "icon-connections.png", "icon-strands.png"):
-        s = s.replace(', logo:"%s" }' % nm, ' }')
     s = re.sub(r'<link rel="apple-touch-startup-image"[^>]*>\n', '', s)
     open(p, "w", encoding="utf-8").write(s)
     print("built", out, sum(len(fs) for _, _, fs in os.walk(out)), "files")

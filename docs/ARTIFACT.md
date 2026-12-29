@@ -57,7 +57,7 @@ Eli today and opens the Daily Hub. Its scheduled task rewrites only its data.jso
 - Face ID unlock (removed Dec 28, 2026: the artifact frame blocks WebAuthn). Phones can set a 6-digit PIN instead, docs/PHONE.md.
 - Offline use, the home-screen app icon and site notifications (no service worker). Reminder alerts still come from Claude.
 - Intraday price charts (CNBC charts come back cut short through the reader); daily history comes from the saved files.
-- Outside pictures: news photos, company and game logos. Logos fall back to their emoji or letters.
+- Outside pictures: news photos, company logos and LinkedIn game logos (static.licdn.com is refused here too). Game tiles show drawn icons where no logo loads; the NYT, geography and misc game logos are the artifact's own files (Dec 29: the build no longer strips the NYT ones).
 - Voice entry in Health (the Claude iPhone app blocks the microphone in artifacts); the keyboard's mic works.
 - PDF lab reports for Health's Claude reader; photos and screenshots work.
 
