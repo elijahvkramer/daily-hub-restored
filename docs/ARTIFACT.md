@@ -60,3 +60,11 @@ Eli today and opens the Daily Hub. Its scheduled task rewrites only its data.jso
 - Outside pictures: news photos, company and game logos. Logos fall back to their emoji or letters.
 - Voice entry in Health (the Claude iPhone app blocks the microphone in artifacts); the keyboard's mic works.
 - PDF lab reports for Health's Claude reader; photos and screenshots work.
+
+## Computer navigation (Dec 29, 2026)
+
+At 900px and wider the tabs sit in a top bar, not the old left sidebar (Eli: "go with the main 5 and smaller for the rest").
+Home, Reminders, News, Portfolio and Budget at full size; after a thin line, Weather, Health, Games and Friends a step smaller.
+Brief, Theme and Lock are icon buttons (names show at 1600px and wider). The CSS block starts at the comment "top bar on the
+computer", just before "---- panels ----". It reorders the existing tab buttons with `order`, so the HTML and JS are unchanged.
+Phones (under 900px) keep their header tabs and More (phone.js).
