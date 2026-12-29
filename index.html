@@ -9632,10 +9632,33 @@ async function fetchHistSym(sym, range){
   }
   return null;
 }
+/* Dec 29, 2026 -- Eli: the Portfolio value "only works for today, not 1W, 1M etc". In the artifact nothing rewrites
+   data/history.json.enc any more (it stops at Dec 21's closes) and CNBC's chart service can't be reached, so every
+   range past Today ended a week back and then jumped straight to today's value. Yahoo's spark service (daily closes
+   only) comes back whole through the artifact's reader, so the days since the saved file are filled live from it. */
+const pYahooSym = s => String(s || "").toUpperCase().replace(/\./g, "-");
+const pSparkRange = days => days <= 4 ? "5d" : days <= 28 ? "1mo" : days <= 88 ? "3mo" : days <= 178 ? "6mo" : days <= 360 ? "1y" : days <= 725 ? "2y" : "5y";
+async function yahooDaily(sym, sinceT){
+  const days = sinceT ? (Date.now()/1000 - sinceT)/86400 + 3 : 9999;
+  const target = `https://query1.finance.yahoo.com/v7/finance/spark?symbols=${encodeURIComponent(pYahooSym(sym))}&range=${pSparkRange(days)}&interval=1d`;
+  const urls = window.__dhNet ? [target] : NR_PROXY_URLS(target);   // in the artifact one address is one live read; no proxies
+  for(const u of urls){
+    try{
+      const r = await pFetchTimeout(u, 15000, {cache:"no-store"}); if(!r.ok) continue;
+      const j = await r.json(); const res = j?.spark?.result?.[0]?.response?.[0];
+      const ts = res?.timestamp, cl = res?.indicators?.quote?.[0]?.close;
+      if(!ts || !cl) continue;
+      const t = [], c = [];
+      ts.forEach((x,i) => { if(cl[i] != null && isFinite(cl[i])){ t.push(dayEpoch(new Date(x*1000).toISOString().slice(0,10))); c.push(cl[i]); } });
+      if(t.length) return {t, c};
+    }catch(e){}
+  }
+  return null;
+}
 /* Daily-close history is cached per (ET) day, so the chart paints instantly on any visit after the first.
    v2 (Oct 2026): v1 caches were built from the server file that carried a phantom Sunday bar every week. */
-const HCACHE_KEY = "dh-hist-v2";
-try{ localStorage.removeItem("dh-hist-v1"); }catch(e){}
+const HCACHE_KEY = "dh-hist-v3";   // v3 (Dec 29, 2026): v2 caches ended at the saved file's last day
+try{ localStorage.removeItem("dh-hist-v1"); localStorage.removeItem("dh-hist-v2"); }catch(e){}
 const etToday = () => new Date().toLocaleDateString("en-CA", {timeZone:"America/New_York"});
 function pHistCacheLoad(){
   try{
@@ -9671,7 +9694,14 @@ async function pHistOne(sym){
   const lastT = srv ? srv.t[srv.t.length-1] : 0;
   const stale = !srv || srv.t.length < 250 || (Date.now()/1000 - lastT) > 5*86400;
   let h = srv;
-  if(stale){ const cn = await cnbcDaily(sym).catch(() => null); h = pMergeHist(srv, cn); }
+  const behind = !srv || (Date.now()/1000 - lastT) > 20*3600;   // the saved file is missing a session or more
+  if(stale || behind){
+    const [cn, yh] = await Promise.all([
+      stale ? cnbcDaily(sym).catch(() => null) : null,
+      withDeadline(yahooDaily(sym, srv && srv.t.length >= 250 ? lastT : 0), 20000, null)
+    ]);
+    h = pMergeHist(pMergeHist(srv, cn), yh);
+  }
   if(!h || !h.t || h.t.length < 30){ const px = await withDeadline(fetchHistSym(sym), 8000, null); if(px) h = pMergeHist(h, px); }
   return h && h.t && h.t.length ? pCleanHist(sym, h) : null;
 }
@@ -9961,7 +9991,11 @@ function histSeries(allMode){
   });
   // append a live "now" point if today's prices are in and the spine ends earlier
   const today = etToday();
-  if(P.fetched && pts.length && pts[pts.length-1].d < today) pts.push({d: today, v: pTotals(positions).value});
+  if(P.fetched && pts.length){
+    const live = pTotals(positions).value;   // today's point is always the live value, the same number as the Today range
+    if(pts[pts.length-1].d < today) pts.push({d: today, v: live});
+    else if(pts[pts.length-1].d === today) pts[pts.length-1] = {d: today, v: live};
+  }
   histMemo = {key: memoKey, pts};
   return pts;
 }

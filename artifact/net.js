@@ -48,7 +48,9 @@
   }
   /* Yahoo's chart API answers whole through Parallel (tested Dec 23, 2026: quote, prior close and 5-minute bars),
      so a one- or five-day chart goes through; anything bigger or any other Yahoo path still fails fast. */
-  const yahooOk = u => /^\/v8\/finance\/chart\//.test(u.pathname) && /^(1d|5d)$/.test(u.searchParams.get("range") || "1d");
+  /* Dec 29, 2026: the spark service (daily closes only, no open/high/low/volume) also comes back whole, up to 5y for one
+     symbol; the Portfolio value history fills the days since its saved file from it. */
+  const yahooOk = u => (/^\/v8\/finance\/chart\//.test(u.pathname) && /^(1d|5d)$/.test(u.searchParams.get("range") || "1d")) || /^\/v7\/finance\/spark$/.test(u.pathname);
   const SKIP = [/^ts-api\.cnbc\.com$/, /(^|\.)google\.com$/, /(^|\.)duckduckgo\.com$/, /clearbit\.com$/];
   const isPictureSearch = u => /wikipedia\.org$/.test(u.hostname) && /pageimages/.test(u.search) && !/extracts/.test(u.search);
 
