@@ -68,3 +68,14 @@ Home, Reminders, News, Portfolio and Budget at full size; after a thin line, Wea
 Brief, Theme and Lock are icon buttons (names show at 1600px and wider). The CSS block starts at the comment "top bar on the
 computer", just before "---- panels ----". It reorders the existing tab buttons with `order`, so the HTML and JS are unchanged.
 Phones (under 900px) keep their header tabs and More (phone.js).
+
+## Look: Ledger (Dec 29, 2026)
+
+Eli picked "Ledger Mono" from the theme previews (https://claude.ai/artifact/ArHeZNcPJ5Nah2oXbb6QC9) and asked for
+"Ledger Glass" as a background choice under the Theme button. Theme > Look has three choices, saved per device in
+localStorage `dh-look`: **Ledger** (default; class `lg` on `<html>`), **Ledger Glass** (`lg` + `lg-tint`, a soft wash of
+the picked Color behind frosted cards) and **Original** (no class: the sky look from before, with the Font list).
+All the styles are in `theme/ledger.css`, loaded last in `<head>`. The sky classes stay on, so light or dark still
+follows the clock (Theme > Sky); ledger.css hides the sky band and turns the white-on-sky page heads to ink.
+Fonts: Geist, figures in IBM Plex Mono. A new page head that puts white text on the sky needs a matching
+`html.lg.glass.sky` rule in ledger.css.

@@ -31,8 +31,13 @@
     for(var i = 0; i < day.length; i++) hs = (hs * 31 + day.charCodeAt(i)) >>> 0;
     r.style.setProperty("--sky-shift", ((hs % 19) - 9) + "deg");
     r.style.setProperty("--sun-x", (58 + (hs >> 5) % 31) + "%");
+    /* Look (Dec 29, 2026): Ledger by default, Ledger Glass (Ledger over a soft wash of the picked
+       color), or the original sky. Styles in theme/ledger.css; kept in sync with lookApply(). */
+    var look = localStorage.getItem("dh-look");
+    if(look !== "glass" && look !== "sky") look = "ledger";
+    if(look !== "sky"){ r.classList.add("lg"); if(look === "glass") r.classList.add("lg-tint"); }
     var fnt = localStorage.getItem("dh-font");
-    if(fnt && /^[A-Za-z0-9 ]+$/.test(fnt)) r.style.setProperty("--dh-font", "'" + fnt + "'," + "'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif");
+    if(look === "sky" && fnt && /^[A-Za-z0-9 ]+$/.test(fnt)) r.style.setProperty("--dh-font", "'" + fnt + "'," + "'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif");
   }catch(e){ document.documentElement.classList.add("glass"); }
 })();
 </script>
@@ -3944,6 +3949,8 @@ html.sky :is(.ag-nowpill){text-transform:none;letter-spacing:-.003em;font-size:1
 html.sky :is(.todo-card .ti-divider){text-transform:none;letter-spacing:-.003em;font-size:11.5px}
 html.sky :is(.ti-note-label){text-transform:none;letter-spacing:-.003em;font-size:11px}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="theme/ledger.css?v=1">
 </head>
 <body>
 <div class="skyband" aria-hidden="true"><div class="sb-stars"></div><div class="sb-sun"></div><div class="sb-wisp w1"></div><div class="sb-wisp w2"></div><div class="sb-wisp w3"></div></div>
@@ -16341,6 +16348,26 @@ function fontSet(f){
   try{ localStorage.setItem("dh-font", f); }catch(e){}
   document.documentElement.style.setProperty("--dh-font", `'${f}','Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif`);
 }
+/* Look (Eli, Dec 29, 2026): "go ahead with [Ledger Mono] but allow for ledger glass to be added (via the
+   already existing theme button) in terms of different color backgrounds." Ledger is the default; Ledger Glass
+   tints the ground with the Color above; Original is the sky look from before. */
+const DH_LOOKS = [
+  { id:"ledger", name:"Ledger" },
+  { id:"glass",  name:"Ledger Glass" },
+  { id:"sky",    name:"Original" }
+];
+function lookSaved(){ try{ const l = localStorage.getItem("dh-look"); return l === "glass" || l === "sky" ? l : "ledger"; }catch(e){ return "ledger"; } }
+function lookApply(l){
+  const r = document.documentElement;
+  r.classList.toggle("lg", l !== "sky");
+  r.classList.toggle("lg-tint", l === "glass");
+  if(l === "sky"){
+    let f = null; try{ f = localStorage.getItem("dh-font"); }catch(e){}
+    if(f && DH_FONTS.includes(f)) fontSet(f);
+  } else r.style.removeProperty("--dh-font");
+  themeApply(themeSaved(), themeIsNight());
+}
+function lookSet(l){ try{ localStorage.setItem("dh-look", l); }catch(e){} lookApply(l); }
 function themePickerInit(){
   const btn = $("#themeBtn"), panel = $("#themePanel"), picker = $("#themePicker");
   if(!btn || !panel || !picker) return;
@@ -16348,7 +16375,14 @@ function themePickerInit(){
   function render(){
     const saved = themeSaved(), night = themeIsNight(), curFont = fontSaved();
     const activeH = Math.round(saved.h);
-    panel.innerHTML = `<div class="theme-panel-title">Color</div>
+    const look = lookSaved();
+    const lookSw = { ledger:"linear-gradient(90deg,#FFFFFF 50%,#0A0A0A 50%)",
+                     glass:`linear-gradient(135deg,${esc(saved.hex)}55,#F3F5F8 70%)`,
+                     sky:"linear-gradient(180deg,#0D4794,#82BCEB 70%,#E2F0FB)" };
+    panel.innerHTML = `<div class="theme-panel-title">Look</div>
+      <div class="look-seg">${DH_LOOKS.map(k => `<button type="button" data-look="${k.id}" class="${look === k.id ? "active" : ""}"><i style="background:${lookSw[k.id]}"></i>${k.name}</button>`).join("")}</div>
+      <div class="theme-shuffle-note">${look === "glass" ? "The background takes a soft shade of the color below." : look === "ledger" ? "Plain white by day, black at night. Ledger Glass adds a soft shade of your color." : "The sky look from before, with its own fonts."}</div>
+      <div class="theme-panel-title" style="margin-top:12px">Color</div>
       <div class="theme-grid">${THEME_SWATCHES.map(sw => {
         const t = themeFromHex(sw.hex);
         const on = Math.abs(t.h - activeH) < 6 && Math.abs(t.sat - saved.sat) < 0.08;
@@ -16360,8 +16394,8 @@ function themePickerInit(){
         <span class="theme-custom-l">Any color…</span>
         <input type="color" id="themeColor" value="${esc(saved.hex)}">
       </label>
-      <div class="theme-panel-title" style="margin-top:12px">Font</div>
-      <div class="font-list">${DH_FONTS.map(f => `<button class="font-opt${f===curFont?" active":""}" data-font="${f}" style="font-family:'${f}',sans-serif">${f}<small>Aa 0123</small></button>`).join("")}</div>
+      ${look === "sky" ? `<div class="theme-panel-title" style="margin-top:12px">Font</div>
+      <div class="font-list">${DH_FONTS.map(f => `<button class="font-opt${f===curFont?" active":""}" data-font="${f}" style="font-family:'${f}',sans-serif">${f}<small>Aa 0123</small></button>`).join("")}</div>` : ""}
       <div class="theme-panel-title" style="margin-top:12px">Sky</div>
       <div class="sky-seg">${SKY_STATES.map(k => `<button type="button" data-sky="${k.id}" class="${skyPref() === k.id ? "active" : ""}"><i style="background:${k.g}"></i>${k.name}</button>`).join("")}</div>
       <div class="theme-shuffle-note">${skyPref() === "auto" ? "Follows the clock: dawn, morning, day, evening and night." : "Locked to " + SKY_STATES.find(k => k.id === skyPref()).name.toLowerCase() + ". Pick Auto to follow the clock again."}${night ? " Evening and night use the dark panels." : ""}</div>`;
@@ -16377,6 +16411,7 @@ function themePickerInit(){
       inp.addEventListener("change", () => { themeSet(inp.value, themeIsNight()); render(); });
     }
     panel.querySelectorAll(".font-opt").forEach(el => el.addEventListener("click", () => { fontSet(el.dataset.font); render(); }));
+    panel.querySelectorAll(".look-seg button").forEach(el => el.addEventListener("click", () => { lookSet(el.dataset.look); render(); }));
     panel.querySelectorAll(".sky-seg button").forEach(el => el.addEventListener("click", () => { skySetPref(el.dataset.sky); render(); }));
   }
   render();
