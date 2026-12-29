@@ -12,7 +12,7 @@
    they outrank the sky rules; a few need !important because the sky rules use it. */
 
 /* ---------- Theme panel: Look (shown in every look) ---------- */
-.look-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.look-seg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}
 .look-seg button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 4px;border-radius:12px;font-size:11.5px;font-weight:600;color:var(--ink);border:1px solid var(--hairline);text-align:center}
 .look-seg button i{display:block;width:100%;height:22px;border-radius:8px;border:1px solid var(--hairline);box-sizing:border-box}
 .look-seg button.active{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
@@ -163,4 +163,47 @@ html.lg.glass.sky .h-ar:hover{background:var(--lg-hover)}
   html.lg.glass.sky :is(.lock-btn,.date-select):hover{background:var(--lg-hover);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
   html.lg.glass.sky .date-select option{color:#111}
   html.lg.glass.sky .netpill{color:var(--ink)}
+}
+
+/* ======================= Editorial (Eli, Dec 29, 2026: "I think I prefer editorial actually") =======================
+   The default look now. Built on the Ledger rules above (html.lg) plus html.lg-ed: warm stone paper, Newsreader serif
+   headings and card titles, Inter text and figures, thin rules instead of shadows, tabs underlined in a muted teal.
+   It keeps its own teal, so the Color picker is hidden while it is on. */
+html.lg.lg-ed{--dh-font:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--lg-mono:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+html.lg.lg-ed.glass.sky{
+  --paper:#F3F1EC;--cream:#FBFAF7;--panel:#FBFAF7;--card:#FBFAF7;--modal-solid:#FBFAF7;
+  --ink:#1C1B19;--ink2:#2A2825;--muted:#5F5B54;--hairline:#E2DDD3;--glass-edge:#DDD8CE;
+  --shadow:none;--glass-blur:none;--mesh:#F3F1EC;
+  --sky-paper:#F3F1EC;--sky-top:#22201D;--sky-mid:#34312C;--sky-low:#4A463F;--sky-hz:#6B665D;
+  --accent:#2F6F6A;--accent-dark:#1F4F4B;--accent-soft:#E3ECE9;--sun:#2F6F6A;
+  --disp:'Newsreader',Georgia,'Times New Roman',serif;--r-card:5px;
+  --up:#2E7D4F;--down:#B0413E;--topbar-bg:#F3F1EC;--topbar-muted:#5F5B54;
+  --lg-pill:#1C1B19;--lg-pill-ink:#F3F1EC;--lg-top:#F3F1EC;--lg-hover:rgba(28,27,25,.05)
+}
+html.lg.lg-ed.glass.sky[data-mode="dark"]{
+  --paper:#141311;--cream:#ECE8E1;--panel:#1B1A17;--card:#1B1A17;--modal-solid:#1E1D1A;
+  --ink:#ECE8E1;--ink2:#24221F;--muted:#A29C92;--hairline:#2A2824;--glass-edge:#2E2C28;
+  --mesh:#141311;--sky-paper:#141311;--sky-top:#22201D;--sky-mid:#2C2A26;--sky-low:#3A3732;--sky-hz:#55504A;
+  --accent:#7CC1B9;--accent-dark:#A7DAD3;--accent-soft:rgba(124,193,185,.14);--sun:#7CC1B9;
+  --up:#6CCB92;--down:#EE837C;--topbar-bg:#141311;--topbar-muted:#A29C92;
+  --lg-pill:#ECE8E1;--lg-pill-ink:#141311;--lg-top:#141311;--lg-hover:rgba(255,255,255,.06)
+}
+/* serif headings and card titles */
+html.lg.lg-ed.glass.sky :is(h1,h2,h3,.cal-head .cm,.tc-head .h,.fr2-box-h h3):not(#panel-news *){font-family:var(--disp);font-weight:500;letter-spacing:-.01em}
+html.lg.lg-ed.glass.sky :is(.bc-label,.tc-head .h,.fr2-box-h h3){font-family:var(--disp)!important;font-size:20px!important;font-weight:500!important;text-transform:none!important;letter-spacing:-.01em!important;color:var(--ink)!important}
+html.lg.lg-ed.glass.sky :is(.eyebrow,.kicker,.card .lbl,.ag-head,.fr2-eyebrow){letter-spacing:.12em}
+html.lg.lg-ed.glass.sky .hero .eyebrow{letter-spacing:.12em!important}
+html.lg.lg-ed.glass.sky .hero h1,html.lg.lg-ed.glass.sky #heroTitle{font-weight:500!important;letter-spacing:-.015em!important;font-size:clamp(34px,3vw,46px)}
+html.lg.lg-ed.glass.sky :is(.ar-head h2,.h-head h1){font-weight:500;letter-spacing:-.015em}
+html.lg.lg-ed.glass.sky :is(.ps-val,.wx-temp,.pz-num,.qbig){font-weight:500!important;letter-spacing:-.02em}
+html.lg.lg-ed.glass.sky .ticker-wall,html.lg.lg-ed.glass.sky[data-sky] .ticker-wall{background:#1C1B19;border-color:#1C1B19}
+html.lg.lg-ed.glass.sky[data-mode="dark"] .ticker-wall{background:#1B1A17;border-color:#2E2C28}
+/* top bar: paper with an ink rule, tabs underlined in teal */
+@media(min-width:900px){
+  html.lg.lg-ed.glass.sky .topbar{background:var(--paper);box-shadow:inset 0 -1px 0 var(--ink)}
+  html.lg.lg-ed.glass.sky .wordmark .name{font-family:var(--disp);font-weight:500;font-size:20px;letter-spacing:-.01em}
+  html.lg.lg-ed.glass.sky .topbar-in .tab,html.lg.lg-ed.glass.sky .tab-sub{border-radius:4px}
+  html.lg.lg-ed.glass.sky .topbar-in .tab.active,html.lg.lg-ed.glass.sky .topbar-in .tab.active:hover{background:transparent;color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+  html.lg.lg-ed.glass.sky .topbar-in .tab:is([data-go="weather"],[data-go="health"],[data-tab="quiz"],[data-go="friends"]).active{color:var(--ink)}
+  html.lg.lg-ed.glass.sky :is(.date-select,.lock-btn){border-radius:4px}
 }

@@ -69,7 +69,7 @@ Brief, Theme and Lock are icon buttons (names show at 1600px and wider). The CSS
 computer", just before "---- panels ----". It reorders the existing tab buttons with `order`, so the HTML and JS are unchanged.
 Phones (under 900px) keep their header tabs and More (phone.js).
 
-## Look: Ledger (Dec 29, 2026)
+## Look: Editorial, Ledger (Dec 29, 2026)
 
 Eli picked "Ledger Mono" from the theme previews (https://claude.ai/artifact/ArHeZNcPJ5Nah2oXbb6QC9) and asked for
 "Ledger Glass" as a background choice under the Theme button. Theme > Look has three choices, saved per device in
@@ -79,3 +79,8 @@ All the styles are in `theme/ledger.css`, loaded last in `<head>`. The sky class
 follows the clock (Theme > Sky); ledger.css hides the sky band and turns the white-on-sky page heads to ink.
 Fonts: Geist, figures in IBM Plex Mono. A new page head that puts white text on the sky needs a matching
 `html.lg.glass.sky` rule in ledger.css.
+
+Later the same day Eli switched: "I think I prefer editorial actually." **Editorial** is now the default (class `lg lg-ed`:
+warm stone paper, Newsreader serif headings and card titles, Inter text and figures, tabs underlined in muted teal; it keeps its
+own teal, so the Color picker is hidden while it is on). Theme > Look lists Editorial, Ledger, Ledger Glass and Original, saved
+as localStorage `dh-style` (the earlier `dh-look` key is no longer read, so everyone starts on Editorial).

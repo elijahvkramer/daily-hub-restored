@@ -31,11 +31,12 @@
     for(var i = 0; i < day.length; i++) hs = (hs * 31 + day.charCodeAt(i)) >>> 0;
     r.style.setProperty("--sky-shift", ((hs % 19) - 9) + "deg");
     r.style.setProperty("--sun-x", (58 + (hs >> 5) % 31) + "%");
-    /* Look (Dec 29, 2026): Ledger by default, Ledger Glass (Ledger over a soft wash of the picked
-       color), or the original sky. Styles in theme/ledger.css; kept in sync with lookApply(). */
-    var look = localStorage.getItem("dh-look");
-    if(look !== "glass" && look !== "sky") look = "ledger";
-    if(look !== "sky"){ r.classList.add("lg"); if(look === "glass") r.classList.add("lg-tint"); }
+    /* Look (Dec 29, 2026): Editorial by default (Eli: "I think I prefer editorial actually"), then Ledger,
+       Ledger Glass (Ledger over a soft wash of the picked color) or the original sky. Styles in
+       theme/ledger.css; kept in sync with lookApply(). Saved as dh-style (dh-look was the Ledger-first key). */
+    var look = localStorage.getItem("dh-style");
+    if(look !== "ledger" && look !== "glass" && look !== "sky") look = "editorial";
+    if(look !== "sky"){ r.classList.add("lg"); if(look === "glass") r.classList.add("lg-tint"); if(look === "editorial") r.classList.add("lg-ed"); }
     var fnt = localStorage.getItem("dh-font");
     if(look === "sky" && fnt && /^[A-Za-z0-9 ]+$/.test(fnt)) r.style.setProperty("--dh-font", "'" + fnt + "'," + "'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif");
   }catch(e){ document.documentElement.classList.add("glass"); }
@@ -3949,8 +3950,8 @@ html.sky :is(.ag-nowpill){text-transform:none;letter-spacing:-.003em;font-size:1
 html.sky :is(.todo-card .ti-divider){text-transform:none;letter-spacing:-.003em;font-size:11.5px}
 html.sky :is(.ti-note-label){text-transform:none;letter-spacing:-.003em;font-size:11px}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="theme/ledger.css?v=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
+<link rel="stylesheet" href="theme/ledger.css?v=2">
 </head>
 <body>
 <div class="skyband" aria-hidden="true"><div class="sb-stars"></div><div class="sb-sun"></div><div class="sb-wisp w1"></div><div class="sb-wisp w2"></div><div class="sb-wisp w3"></div></div>
@@ -16352,22 +16353,24 @@ function fontSet(f){
    already existing theme button) in terms of different color backgrounds." Ledger is the default; Ledger Glass
    tints the ground with the Color above; Original is the sky look from before. */
 const DH_LOOKS = [
+  { id:"editorial", name:"Editorial" },
   { id:"ledger", name:"Ledger" },
   { id:"glass",  name:"Ledger Glass" },
   { id:"sky",    name:"Original" }
 ];
-function lookSaved(){ try{ const l = localStorage.getItem("dh-look"); return l === "glass" || l === "sky" ? l : "ledger"; }catch(e){ return "ledger"; } }
+function lookSaved(){ try{ const l = localStorage.getItem("dh-style"); return l === "ledger" || l === "glass" || l === "sky" ? l : "editorial"; }catch(e){ return "editorial"; } }
 function lookApply(l){
   const r = document.documentElement;
   r.classList.toggle("lg", l !== "sky");
   r.classList.toggle("lg-tint", l === "glass");
+  r.classList.toggle("lg-ed", l === "editorial");
   if(l === "sky"){
     let f = null; try{ f = localStorage.getItem("dh-font"); }catch(e){}
     if(f && DH_FONTS.includes(f)) fontSet(f);
   } else r.style.removeProperty("--dh-font");
   themeApply(themeSaved(), themeIsNight());
 }
-function lookSet(l){ try{ localStorage.setItem("dh-look", l); }catch(e){} lookApply(l); }
+function lookSet(l){ try{ localStorage.setItem("dh-style", l); }catch(e){} lookApply(l); }
 function themePickerInit(){
   const btn = $("#themeBtn"), panel = $("#themePanel"), picker = $("#themePicker");
   if(!btn || !panel || !picker) return;
@@ -16376,12 +16379,14 @@ function themePickerInit(){
     const saved = themeSaved(), night = themeIsNight(), curFont = fontSaved();
     const activeH = Math.round(saved.h);
     const look = lookSaved();
-    const lookSw = { ledger:"linear-gradient(90deg,#FFFFFF 50%,#0A0A0A 50%)",
+    const lookSw = { editorial:"linear-gradient(90deg,#F3F1EC 60%,#2F6F6A 60%)",
+                     ledger:"linear-gradient(90deg,#FFFFFF 50%,#0A0A0A 50%)",
                      glass:`linear-gradient(135deg,${esc(saved.hex)}55,#F3F5F8 70%)`,
                      sky:"linear-gradient(180deg,#0D4794,#82BCEB 70%,#E2F0FB)" };
     panel.innerHTML = `<div class="theme-panel-title">Look</div>
       <div class="look-seg">${DH_LOOKS.map(k => `<button type="button" data-look="${k.id}" class="${look === k.id ? "active" : ""}"><i style="background:${lookSw[k.id]}"></i>${k.name}</button>`).join("")}</div>
-      <div class="theme-shuffle-note">${look === "glass" ? "The background takes a soft shade of the color below." : look === "ledger" ? "Plain white by day, black at night. Ledger Glass adds a soft shade of your color." : "The sky look from before, with its own fonts."}</div>
+      <div class="theme-shuffle-note">${look === "editorial" ? "Serif headings on warm paper, with its own muted teal." : look === "glass" ? "The background takes a soft shade of the color below." : look === "ledger" ? "Plain white by day, black at night. Ledger Glass adds a soft shade of your color." : "The sky look from before, with its own fonts."}</div>
+      <div${look === "editorial" ? " hidden" : ""}>
       <div class="theme-panel-title" style="margin-top:12px">Color</div>
       <div class="theme-grid">${THEME_SWATCHES.map(sw => {
         const t = themeFromHex(sw.hex);
@@ -16394,6 +16399,7 @@ function themePickerInit(){
         <span class="theme-custom-l">Any color…</span>
         <input type="color" id="themeColor" value="${esc(saved.hex)}">
       </label>
+      </div>
       ${look === "sky" ? `<div class="theme-panel-title" style="margin-top:12px">Font</div>
       <div class="font-list">${DH_FONTS.map(f => `<button class="font-opt${f===curFont?" active":""}" data-font="${f}" style="font-family:'${f}',sans-serif">${f}<small>Aa 0123</small></button>`).join("")}</div>` : ""}
       <div class="theme-panel-title" style="margin-top:12px">Sky</div>
