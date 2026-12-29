@@ -231,22 +231,26 @@ function vRhythms(){
 }
 
 /* ---------- Credits view ---------- */
+/* Platinum Uber Cash is $15 a month and $35 in December. */
+const perkAmt = (p, key) => (p.decAmount != null || p.id === 'plat_uber') && /-12$/.test(key || '') ? +(p.decAmount != null ? p.decAmount : 35) : (+p.amount || 0);
 function vPerks(){
-  const t = R.today(), all = R.list('perks');
+  const t = R.today(), all = R.list('perks'), yr = t.slice(0, 4);
+  const usedYear = all.reduce((n, p) => n + Object.keys(p.used || {}).filter(k => p.used[k] && k.slice(0, 4) === yr).reduce((m, k) => m + perkAmt(p, k), 0), 0);
   const cards = [...new Set(all.map(p => p.card))].sort();
   const open = all.filter(p => p.on !== false).map(p => ({ p, s: perkState(p, t) })).filter(x => !x.s.used && !x.s.skip);
-  const openSum = open.reduce((n, x) => n + (+x.p.amount || 0), 0);
+  const openSum = open.reduce((n, x) => n + perkAmt(x.p, x.s.key), 0);
   const item = p => {
     const s = perkState(p, t), off = p.on === false;
     const seen = p.seenOn && p.seenOn[s.key];
     const state = off ? 'Not tracking' : s.used ? (seen ? `Used, seen on your statement ${new Date(seen + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'Used this period') : s.skip ? 'Skipped this period' : s.left === 0 ? 'Last day' : `${plural(s.left, 'day')} left`;
     return `<li class="rm-pk${off ? ' is-off' : ''}${s.used ? ' is-used' : ''}" data-g="perks" data-id="${esc(p.id)}">
-      <div class="rm-rh-top"><span class="rm-amt">${money(p.amount)}</span>
+      <div class="rm-rh-top"><span class="rm-amt">${money(perkAmt(p, s.key))}</span>
         <div class="rm-nb"><span class="rm-t">${esc(p.name)}</span><span class="rm-n">${esc(PERIOD_WORD[p.period] || p.period)} · ${esc(state)}${p.note ? ' · ' + esc(p.note) : ''}</span></div>
         <div class="rm-acts">${off ? btn('p-on', 'Track it') : (s.used || s.skip) ? btn('p-reopen', 'Undo', 'ghost') : btn('p-used', 'Used it', 'on') + btn('p-skip', 'Skip')}${off ? '' : btn('p-off', 'Stop tracking', 'ghost')}</div></div>
       ${off ? '' : `<div class="rm-bar ${s.used ? 'ok' : ''}" aria-hidden="true"><i style="width:${Math.round((s.used ? 1 : s.pct) * 100)}%"></i></div>`}</li>`;
   };
-  return `<section class="rm-card rm-intro"><p><b>${money(openSum)}</b> in credits is still open this period across ${plural(open.length, 'credit')}. Mark each one used or skipped, and Claude stops asking until it resets. The list is as American Express showed it on Dec 22, 2026. Some need you to enroll first in the Amex app.</p></section>`
+  return `<section class="rm-card rm-total" style="display:grid;gap:2px;justify-items:start"><span style="color:var(--muted);font-size:13px;letter-spacing:.02em">Credits used in ${yr}</span><b style="font:600 40px/1.1 var(--disp, var(--dh-font));font-variant-numeric:tabular-nums;color:var(--ink)">${money(usedYear)}</b></section>`
+    + `<section class="rm-card rm-intro"><p><b>${money(openSum)}</b> in credits is still open this period across ${plural(open.length, 'credit')}. Mark each one used or skipped, and Claude stops asking until it resets. The list is as American Express showed it on Dec 22, 2026. Some need you to enroll first in the Amex app.</p></section>`
     + cards.map(c => `<section class="rm-card rm-sec"><header>${svg(IC.card, 'rm-i hd')}<h2>${esc(c)}</h2></header><ul class="rm-list">${all.filter(p => p.card === c).sort((a, b) => (a.on === false) - (b.on === false) || ['monthly', 'quarterly', 'semiannual', 'annual'].indexOf(a.period) - ['monthly', 'quarterly', 'semiannual', 'annual'].indexOf(b.period)).map(item).join('')}</ul></section>`).join('');
 }
 

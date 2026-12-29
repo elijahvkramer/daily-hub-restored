@@ -182,6 +182,12 @@ def advance(it, t):
     it["due"] = d.isoformat()
 
 
+def perk_amt(p, key):
+    """Platinum Uber Cash is $15 a month and $35 in December (mirrors perkAmt in reminders/ui.js)."""
+    if (p.get("decAmount") is not None or p.get("id") == "plat_uber") and str(key).endswith("-12"):
+        return float(p.get("decAmount") if p.get("decAmount") is not None else 35)
+    return float(p.get("amount") or 0)
+
 def period(kind, t):
     y, m = t.year, t.month
     if kind == "monthly":
@@ -271,7 +277,7 @@ def radar(rem, todos, t=None, morning=True):
         if left > PERK_SHOW.get(p.get("period"), 7): continue
         out.append({"group": "perks", "id": p["id"], "key": f"{pk}@end", "rank": 0, "sort": left,
                     "nudge": left <= PERK_NUDGE.get(p.get("period"), 4),
-                    "text": f"Use your {p['card']} {p['name']} (${p['amount']:g}) — {'last day' if left == 0 else str(left) + ' days left'}",
+                    "text": f"Use your {p['card']} {p['name']} (${perk_amt(p, pk):g}) — {'last day' if left == 0 else str(left) + ' days left'}",
                     "why": p.get("note") or f"It resets {fmt_day(end + dt.timedelta(days=1))} and does not roll over."})
     for s in live(rem["smart"]):
         st = s.get("state", "new")
@@ -486,7 +492,7 @@ def cmd_perks(st, a):
     for p in rows:
         pk, _, end = period(p["period"], t)
         state = "used" if (p.get("used") or {}).get(pk) else "skipped" if (p.get("skip") or {}).get(pk) else f"open, {(end - t).days}d left"
-        print(f"{'  ' if p.get('on', True) else 'off'} {p['id']:14} {p['card']} {p['name']} ${p['amount']:g} {p['period']}  {pk}: {state}")
+        print(f"{'  ' if p.get('on', True) else 'off'} {p['id']:14} {p['card']} {p['name']} ${perk_amt(p, pk):g} {p['period']}  {pk}: {state}")
 
 
 def _perk_used(p, a):
@@ -544,7 +550,7 @@ def cmd_check(st, a):
     nudges = [n for n in nudges if not (n["group"] == "perks" and n["key"] in (rem["perks"].get(n["id"], {}).get("nudged") or []))]
     perk_n = [n for n in nudges if n["group"] == "perks"]
     if len(perk_n) > 1:      # credits that lapse together go out as one nudge
-        parts = [f"{rem['perks'][n['id']]['card']} {rem['perks'][n['id']]['name']} (${rem['perks'][n['id']]['amount']:g})" for n in perk_n]
+        parts = [f"{rem['perks'][n['id']]['card']} {rem['perks'][n['id']]['name']} (${perk_amt(rem['perks'][n['id']], n['key'].split('@')[0]):g})" for n in perk_n]
         combo = {"group": "perks", "id": ",".join(n["id"] for n in perk_n), "key": "", "parts": perk_n,
                  "text": f"{len(perk_n)} Amex credits run out soon unused: " + ", ".join(parts),
                  "why": "Mark each one used or skipped on the Reminders tab, and it stops asking."}
